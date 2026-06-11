@@ -1,0 +1,249 @@
+# System Design — Room Booking API
+
+## 1. Overview
+
+A RESTful backend that manages a **hierarchical tree of building locations**
+(`Building > Floor > Room`) and a **room booking system** that enforces business
+rules around capacity, department ownership, operating hours and time-slot
+conflicts.
+
+- **Runtime:** Node.js 20 + TypeScript
+- **Framework:** NestJS 10 (modular, dependency-injected)
+- **ORM:** TypeORM 0.3 (closure-table tree strategy)
+- **Database:** PostgreSQL 16
+- **Docs:** OpenAPI / Swagger (served at `/api/docs`)
+
+## 2. Architectural style — Layered architecture
+
+The codebase follows a strict layered (n-tier) architecture. Each layer depends
+only on the one beneath it, which keeps business rules independent of transport
+and persistence concerns.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  Presentation layer        Controllers + DTOs             │
+│   - HTTP routing, status codes, OpenAPI annotations       │
+│   - Request validation (class-validator) & serialization  │
+├──────────────────────────────────────────────────────────┤
+│  Application / Domain layer   Services                    │
+│   - Business rules & invariants (hierarchy, booking rules)│
+│   - Transaction orchestration                             │
+├──────────────────────────────────────────────────────────┤
+│  Data-access layer         TypeORM Repositories / Entities│
+│   - Persistence, tree queries, SQL                        │
+├──────────────────────────────────────────────────────────┤
+│  Cross-cutting             Config, Logging, Filters,      │
+│                            Interceptors, Exceptions       │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Request lifecycle
+
+```
+Client ──HTTP──▶ Controller ──▶ Service ──▶ Repository ──▶ PostgreSQL
+                    │              │             │
+              ValidationPipe   Business      Closure-table
+              (DTO checks)     rules         tree queries
+                    │              │
+        LoggingInterceptor   BusinessRuleException
+                    │              │
+            AllExceptionsFilter (uniform error envelope)
+```
+
+## 3. Source structure (layer-first)
+
+The codebase is organised **by layer** (not by feature), with explicit
+interface contracts between layers so each depends on an abstraction rather than
+a concrete class. Wiring is done with NestJS dependency-injection tokens.
+
+```
+src/
+├── app.ts                   # Entry point: bootstrap pipes, filters, interceptors, Swagger
+├── app.module.ts            # Root module: config, logger, DB, feature (route) modules
+├── controllers/             # Presentation layer (HTTP routing + OpenAPI)
+│   ├── location.controller.ts
+│   ├── booking.controller.ts
+│   └── health.controller.ts
+├── services/                # Application/domain layer (business rules)
+│   ├── location.service.ts
+│   └── booking.service.ts
+├── repositories/            # Data-access layer (TypeORM)
+│   ├── location.repository.ts
+│   └── booking.repository.ts
+├── interfaces/              # Contracts depended upon by the layers above
+│   ├── services/            # ILocationService, IBookingService (+ DI tokens)
+│   ├── repositories/        # ILocationRepository, IBookingRepository (+ DI tokens)
+│   └── models/              # ILocation, IBooking, enums, hierarchy rules
+├── models/                  # TypeORM entities implementing the model interfaces
+│   ├── location.model.ts    # Closure-table tree entity
+│   └── booking.model.ts
+├── routes/                  # NestJS feature modules (the "router" wiring)
+│   ├── location.routes.ts   # Binds controller ↔ service ↔ repository via tokens
+│   └── booking.routes.ts
+├── middlewares/             # Cross-cutting request handling
+│   ├── correlation.middleware.ts # Assigns/propagates the request correlation id
+│   ├── auth.middleware.ts   # Auth extension point (pass-through stub)
+│   ├── error.middleware.ts  # Global exception filter (uniform error envelope)
+│   └── logging.interceptor.ts # Per-request logging
+├── dto/                     # Request/response DTOs + validation
+│   ├── location.dto.ts
+│   └── booking.dto.ts
+├── config/                  # env (typed config + Joi), database (DataSource), logger (Winston)
+├── utils/                   # helpers.ts, request-context.ts (ALS), log-execution-time.decorator.ts
+└── database/
+    ├── migrations/          # Versioned schema
+    └── seeds/               # Sample data
+```
+
+### Dependency direction (Dependency Inversion)
+
+```
+Controller ──depends on──▶ ILocationService ◀──implements── LocationService
+                                                                   │
+                                                       depends on  ▼
+                                              ILocationRepository ◀── LocationRepository
+```
+
+Controllers inject services by the `LOCATION_SERVICE` / `BOOKING_SERVICE`
+tokens; services inject repositories by the `LOCATION_REPOSITORY` /
+`BOOKING_REPOSITORY` tokens. Concrete classes are bound to those tokens in the
+`routes/*.routes.ts` modules, so any layer can be swapped or mocked (the unit
+tests inject a fake repository through its token).
+
+> NestJS notes: `routes/*.routes.ts` are NestJS modules acting as the
+> Express-style "router" for each resource; routing itself lives on the
+> controller decorators. `app.ts` is the bootstrap entry and `app.module.ts` is
+> the required root module. Request logging is an interceptor (the NestJS
+> counterpart of logging middleware) and lives alongside the two middlewares.
+
+## 4. Domain model & key decisions
+
+### 4.1 Location hierarchy — closure table
+
+A single `Location` entity represents every node, discriminated by a `type`
+enum (`BUILDING`, `FLOOR`, `ROOM`). Persistence uses TypeORM's
+**closure-table** strategy, which keeps the base table as a simple adjacency
+list (`parentId`) plus a `locations_closure` table storing every
+ancestor/descendant pair.
+
+**Why closure table?**
+
+| Strategy            | Subtree read | Insert | Move | Notes                              |
+| ------------------- | ------------ | ------ | ---- | ---------------------------------- |
+| Adjacency list      | N queries    | O(1)   | O(1) | Recursive reads are slow           |
+| **Closure table**   | **1 join**   | O(d)   | O(d) | Fast reads, depth-agnostic ✅       |
+| Nested set          | 1 query      | O(n)   | O(n) | Writes lock large ranges           |
+| Materialized path   | 1 LIKE       | O(1)   | O(n) | Path maintenance on move           |
+
+The hierarchy is read-heavy (render the tree, fetch a subtree), so the
+closure table's fast, depth-independent reads are the best fit.
+
+**Structural invariants** (enforced in `LocationsService`, not expressible in
+SQL alone):
+- `BUILDING` is always a root (no parent).
+- `FLOOR` must be a child of a `BUILDING`.
+- `ROOM` must be a child of a `FLOOR`; it is the only bookable node and must
+  declare a `capacity`.
+- Room-only attributes (`capacity`, `openTime`, `closeTime`, `department`) are
+  rejected on non-room nodes.
+
+### 4.2 Bookings & rule engine
+
+`BookingsService.create` enforces, in order:
+
+1. **Valid window** — `endTime > startTime`, not in the past.
+2. **Bookable target** — the location exists, is a `ROOM`, and is active.
+3. **Capacity** — `attendeesCount <= room.capacity`.
+4. **Department** — if the room is owned by a department, only that department
+   may book it.
+5. **Open days** — the booking's weekday(s) fall within the room's *effective*
+   open days: the intersection of the room's own `openDays` with those of every
+   ancestor (floor, building). A chain with no restriction is open every day.
+6. **Operating hours** — the window falls within the room's `openTime..closeTime`
+   on a single day (rooms without hours are always open).
+7. **No overlap** — no existing `CONFIRMED` booking intersects the window.
+
+Steps 2–6 plus the insert run inside a single **`SERIALIZABLE` transaction** so
+two concurrent requests cannot both pass the overlap check and double-book a
+room.
+
+> **Open-days subset invariant** — `openDays` may be set at any level. A child's
+> open days must be a subset of its parent's effective open days, enforced when
+> creating or updating a location (and a parent cannot be narrowed below a day a
+> descendant still uses). See [database-design §5](database-design.md#5-open-days-weekday-rule).
+
+## 5. Cross-cutting concerns
+
+### Exception handling
+- The global error filter (`ErrorMiddleware`) converts every error into a uniform
+  JSON envelope (`statusCode`, `error`, `message`, `path`, `timestamp`) and never
+  leaks stack traces to clients.
+- **Postgres error mapping** — *known, client-caused* failures become 4xx (unique
+  violation `23505` → 409, foreign-key `23503` → 400). Any *other*
+  `QueryFailedError` is treated as **unexpected infrastructure failure → 500**, so
+  it is logged at `error` level with a stack and routed to `error-*.log`, while
+  the client still gets a generic message.
+- **Log level by severity** — client errors (4xx) are logged at `warn`; server
+  errors (5xx) at `error` (with stack). Only `error`-level entries reach the
+  dedicated `error-*.log`.
+- `BusinessRuleException` (HTTP 422) distinguishes domain-rule failures from
+  plain input-validation failures (HTTP 400).
+
+### Logging
+- **Winston** is the application-wide logger (via `nest-winston`), wired so all
+  framework logs flow through it.
+- Three transports: colourised **console**, a daily-rotating **application** log
+  (14-day retention) and an error-only daily-rotating **error** log (30-day
+  retention).
+- A `LoggingInterceptor` emits one structured line per request
+  (`method path status +latencyms`).
+- **Coordinated logging (correlation id)** — `CorrelationMiddleware` assigns each
+  request a correlation id (reused from an inbound `x-correlation-id` header or a
+  fresh UUID, and echoed back on the response). The id is stored in an
+  `AsyncLocalStorage` request context (`utils/request-context.ts`) and injected
+  into every log entry by a Winston format — as a `correlationId` field (JSON
+  files) and a `[id]` message prefix (console). All logs for one request — across
+  middleware, controller, service and repository — therefore share one id, so a
+  full request can be traced through the logs.
+- **Function execution time** — the `@LogExecutionTime()` method decorator
+  (`utils/log-execution-time.decorator.ts`) wraps a method, measures its duration
+  with `process.hrtime`, and logs `Class.method completed|failed in X.XXms` under
+  the `[Performance]` context (at `debug` level). Because it logs through the same
+  logger, each timing line also carries the request's correlation id. Applied to
+  the public service methods; timings are visible with `LOG_LEVEL=debug`.
+
+### Configuration & validation
+- `@nestjs/config` loads typed config; a **Joi schema** validates environment
+  variables at boot — the app refuses to start when misconfigured.
+- A global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`)
+  validates and shapes every payload.
+
+### Security & operations
+- `helmet` sets secure HTTP headers; CORS enabled.
+- URI API versioning (`/api/v1/...`).
+- Graceful shutdown hooks enabled.
+
+## 6. API surface
+
+| Method & path                        | Purpose                                  |
+| ------------------------------------ | ---------------------------------------- |
+| `POST   /api/v1/locations`           | Create a node (building/floor/room)      |
+| `GET    /api/v1/locations/tree`      | Full tree (or subtree via `?rootId=`)    |
+| `GET    /api/v1/locations`           | Flat, filterable list                    |
+| `GET    /api/v1/locations/:id`       | Node + direct children                   |
+| `PATCH  /api/v1/locations/:id`       | Update mutable attributes                |
+| `DELETE /api/v1/locations/:id`       | Delete node + descendants (cascade)      |
+| `POST   /api/v1/bookings`            | Create a booking (rule-checked)          |
+| `GET    /api/v1/bookings`            | List bookings (filter + paginate)        |
+| `GET    /api/v1/bookings/:id`        | Get a booking                            |
+| `PATCH  /api/v1/bookings/:id/cancel` | Cancel a booking (frees the slot)        |
+| `GET    /api/health`                 | Liveness probe                           |
+
+## 7. Future extensions
+
+- **AuthN/AuthZ** — JWT guard + role/department-scoped authorization.
+- **Recurring bookings** and calendar (iCal) export.
+- **Exclusion constraint** — a Postgres `tstzrange` GiST `EXCLUDE` constraint to
+  enforce non-overlap at the database level as defence-in-depth.
+- **Move/relabel** subtree operations with closure-table maintenance.
+- Caching of the (read-heavy) location tree.

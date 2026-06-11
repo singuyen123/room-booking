@@ -1,1 +1,175 @@
-# room-booking
+# Room Booking API
+
+A RESTful backend for managing a **hierarchical tree of building locations**
+(`Building > Floor > Room`) and a **room booking system** with rule enforcement
+(capacity, department ownership, operating hours, and conflict-free scheduling).
+
+Built with **NestJS 10 · TypeScript · TypeORM · PostgreSQL**, following a clean,
+layered architecture with structured logging, centralised exception handling and
+OpenAPI documentation.
+
+> Design docs: [System Design](docs/system-design.md) ·
+> [Database Design](docs/database-design.md)
+
+## Features
+
+- **Location hierarchy CRUD** with closure-table tree storage and full
+  parent/type invariant enforcement (`BUILDING > FLOOR > ROOM`).
+- **Tree & subtree retrieval** in a single query.
+- **Booking engine** enforcing: room-type, active state, capacity, department
+  ownership, operating hours, and overlap-free scheduling (inside a
+  `SERIALIZABLE` transaction).
+- **Cross-cutting:** Winston logging (console + rotating files), **coordinated
+  logging** via a per-request correlation id (`x-correlation-id`) threaded
+  through every log line, **per-function execution-time** logging
+  (`@LogExecutionTime`), global exception filter with a uniform error envelope,
+  request/response logging, validated typed config, Helmet, CORS, URI versioning.
+- **OpenAPI/Swagger** UI and **migrations + seed** scripts.
+
+## Tech stack
+
+| Concern        | Choice                          |
+| -------------- | ------------------------------- |
+| Language       | TypeScript (Node.js 20)         |
+| Framework      | NestJS 10                       |
+| ORM            | TypeORM 0.3 (closure-table tree)|
+| Database       | PostgreSQL 16                   |
+| Validation     | class-validator / class-transformer |
+| Logging        | Winston + nest-winston          |
+| API docs       | @nestjs/swagger (OpenAPI)       |
+
+## Getting started
+
+### 1. Prerequisites
+- Node.js 20+
+- PostgreSQL 16 (local install **or** Docker)
+
+### 2. Install
+```bash
+npm install
+cp .env.example .env   # then adjust credentials as needed
+```
+
+### 3. Start PostgreSQL
+With Docker:
+```bash
+docker compose up -d
+```
+Or point `.env` at an existing PostgreSQL instance and create the database:
+```sql
+CREATE DATABASE room_booking;
+```
+
+### 4. Create the schema
+```bash
+npm run migration:run
+```
+> Alternatively, for quick local iteration only, set `DB_SYNCHRONIZE=true` in
+> `.env` and the schema is auto-created from the entities on boot.
+
+### 5. (Optional) Seed sample data
+```bash
+npm run seed     # 1 building, 2 floors, 4 rooms
+```
+
+### 6. Run
+```bash
+npm run start:dev      # watch mode
+# or
+npm run build && npm run start:prod
+```
+
+- API base URL: `http://localhost:3000/api/v1`
+- Swagger UI: `http://localhost:3000/api/docs`
+- Health: `http://localhost:3000/api/health`
+
+## Configuration
+
+All configuration comes from environment variables (validated by Joi at boot).
+See [`.env.example`](.env.example):
+
+| Variable          | Default        | Description                                  |
+| ----------------- | -------------- | -------------------------------------------- |
+| `APP_PORT`        | `3000`         | HTTP port                                    |
+| `APP_GLOBAL_PREFIX` | `api`        | Global route prefix                          |
+| `DB_HOST`/`DB_PORT` | `localhost`/`5432` | PostgreSQL connection                  |
+| `DB_USERNAME`/`DB_PASSWORD`/`DB_NAME` | —    | PostgreSQL credentials                       |
+| `DB_SYNCHRONIZE`  | `false`        | Auto-sync schema (dev only)                  |
+| `DB_LOGGING`      | `false`        | Log SQL                                       |
+| `LOG_LEVEL`       | `info`         | `error`/`warn`/`info`/`debug`/`verbose`      |
+| `LOG_DIR`         | `logs`         | Directory for rotating log files             |
+
+## API overview
+
+### Locations
+| Method & path                   | Description                              |
+| ------------------------------- | ---------------------------------------- |
+| `POST /locations`               | Create a building / floor / room         |
+| `GET  /locations/tree`          | Full tree (or subtree via `?rootId=`)    |
+| `GET  /locations`               | Flat list (`?type=&department=&isActive=`)|
+| `GET  /locations/:id`           | Node + direct children                   |
+| `PATCH /locations/:id`          | Update mutable attributes                |
+| `DELETE /locations/:id`         | Delete node + descendants                |
+
+### Bookings
+| Method & path                     | Description                            |
+| --------------------------------- | -------------------------------------- |
+| `POST /bookings`                  | Create a booking (rule-checked)        |
+| `GET  /bookings`                  | List (`?roomId=&department=&status=&from=&to=&page=&limit=`) |
+| `GET  /bookings/:id`              | Get a booking                          |
+| `PATCH /bookings/:id/cancel`      | Cancel a booking                       |
+
+See [`docs/api-examples.http`](docs/api-examples.http) for ready-to-run requests.
+
+### Example: create a room and book it
+```bash
+# Create building → floor → room
+curl -X POST localhost:3000/api/v1/locations -H 'Content-Type: application/json' \
+  -d '{"name":"HQ","type":"BUILDING"}'
+
+curl -X POST localhost:3000/api/v1/locations -H 'Content-Type: application/json' \
+  -d '{"name":"Floor 1","type":"FLOOR","parentId":"<BUILDING_ID>"}'
+
+curl -X POST localhost:3000/api/v1/locations -H 'Content-Type: application/json' \
+  -d '{"name":"Room A","type":"ROOM","parentId":"<FLOOR_ID>","capacity":10,
+       "openTime":"08:00","closeTime":"18:00","department":"Engineering"}'
+
+# Book it
+curl -X POST localhost:3000/api/v1/bookings -H 'Content-Type: application/json' \
+  -d '{"roomId":"<ROOM_ID>","title":"Standup","organizer":"a@acme.com",
+       "department":"Engineering","attendeesCount":6,
+       "startTime":"2026-06-15T09:00:00Z","endTime":"2026-06-15T09:30:00Z"}'
+```
+
+### Error envelope
+Every error returns a consistent shape:
+```json
+{
+  "statusCode": 422,
+  "error": "Business Rule Violation",
+  "message": "Attendees (12) exceed room capacity (10).",
+  "path": "/api/v1/bookings",
+  "timestamp": "2026-06-11T10:00:00.000Z"
+}
+```
+
+## Scripts
+
+| Script                       | Purpose                              |
+| ---------------------------- | ------------------------------------ |
+| `npm run start:dev`          | Run in watch mode                    |
+| `npm run build`              | Compile to `dist/`                   |
+| `npm test`                   | Unit tests                           |
+| `npm run lint`               | ESLint (autofix)                     |
+| `npm run migration:run`      | Apply migrations                     |
+| `npm run migration:generate -- src/database/migrations/<Name>` | Generate a migration from entity changes |
+| `npm run seed`               | Load sample data                     |
+
+## Project structure
+
+See [System Design §3](docs/system-design.md#3-module-structure) for the full
+layered module layout.
+
+## License
+
+MIT

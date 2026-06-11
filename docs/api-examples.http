@@ -1,0 +1,111 @@
+### Room Booking API — example requests
+### Use with the VS Code "REST Client" extension or JetBrains HTTP client.
+### Replace the @*_id variables with ids returned by earlier requests.
+
+@baseUrl = http://localhost:3000/api/v1
+
+### Health check
+GET http://localhost:3000/api/health
+
+### 1. Create a building (root)
+POST {{baseUrl}}/locations
+Content-Type: application/json
+
+{
+  "name": "HQ Building",
+  "type": "BUILDING"
+}
+
+### 2. Create a floor under the building
+@building_id = REPLACE_WITH_BUILDING_ID
+POST {{baseUrl}}/locations
+Content-Type: application/json
+
+{
+  "name": "First Floor",
+  "type": "FLOOR",
+  "parentId": "{{building_id}}"
+}
+
+### 3. Create a room under the floor
+@floor_id = REPLACE_WITH_FLOOR_ID
+POST {{baseUrl}}/locations
+Content-Type: application/json
+
+{
+  "name": "Engineering Room A",
+  "type": "ROOM",
+  "parentId": "{{floor_id}}",
+  "capacity": 12,
+  "openTime": "08:00",
+  "closeTime": "19:00",
+  "department": "Engineering",
+  "openDays": ["MON", "TUE", "WED", "THU", "FRI"]
+}
+
+### NOTE on openDays
+# openDays (MON..SUN, multi-select) can be set on any level. A child's open days
+# must be a subset of its parent's; bookings are only allowed on the room's
+# effective open days (its own ∩ all ancestors'). Omit openDays = open every day.
+
+### 4. Get the full location tree
+GET {{baseUrl}}/locations/tree
+
+### 5. Get a subtree rooted at the building
+GET {{baseUrl}}/locations/tree?rootId={{building_id}}
+
+### 6. List only rooms
+GET {{baseUrl}}/locations?type=ROOM
+
+### 7. Get one location with its direct children
+@location_id = REPLACE_WITH_LOCATION_ID
+GET {{baseUrl}}/locations/{{location_id}}
+
+### 8. Update a room's capacity and hours
+@room_id = REPLACE_WITH_ROOM_ID
+PATCH {{baseUrl}}/locations/{{room_id}}
+Content-Type: application/json
+
+{
+  "capacity": 16,
+  "openTime": "07:30",
+  "closeTime": "20:00"
+}
+
+### 9. Create a booking (valid)
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+
+{
+  "roomId": "{{room_id}}",
+  "title": "Sprint Planning",
+  "organizer": "jane.doe@acme.com",
+  "department": "Engineering",
+  "attendeesCount": 8,
+  "startTime": "2026-06-15T09:00:00.000Z",
+  "endTime": "2026-06-15T10:00:00.000Z"
+}
+
+### 10. Create a conflicting booking (expect 422)
+POST {{baseUrl}}/bookings
+Content-Type: application/json
+
+{
+  "roomId": "{{room_id}}",
+  "title": "Overlap",
+  "organizer": "john@acme.com",
+  "department": "Engineering",
+  "attendeesCount": 2,
+  "startTime": "2026-06-15T09:30:00.000Z",
+  "endTime": "2026-06-15T10:30:00.000Z"
+}
+
+### 11. List bookings for a room
+GET {{baseUrl}}/bookings?roomId={{room_id}}&page=1&limit=20
+
+### 12. Cancel a booking
+@booking_id = REPLACE_WITH_BOOKING_ID
+PATCH {{baseUrl}}/bookings/{{booking_id}}/cancel
+
+### 13. Delete a location (cascades to descendants)
+DELETE {{baseUrl}}/locations/{{building_id}}
