@@ -1,0 +1,275 @@
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { CreateLocationDto, FindLocationsQueryDto, UpdateLocationDto } from '../dto/location.dto';
+import {
+  ILocation,
+  LocationType,
+  REQUIRED_PARENT_TYPE,
+  WeekDay,
+} from '../interfaces/models/location.interface';
+import {
+  ILocationRepository,
+  LOCATION_REPOSITORY,
+} from '../interfaces/repositories/location.repository.interface';
+import {
+  ILocationService,
+  RemoveLocationResult,
+} from '../interfaces/services/location.service.interface';
+import {
+  assertTimeOrder,
+  BusinessRuleException,
+  daysNotIn,
+  effectiveOpenDays,
+  normaliseOpenDays,
+  normaliseTime,
+} from '../utils/helpers';
+import { LogExecutionTime } from '../utils/log-execution-time.decorator';
+
+/**
+ * Business logic for the location hierarchy. Enforces the structural invariants
+ * of the BUILDING > FLOOR > ROOM hierarchy that the database cannot express
+ * (including the open-days subset rule), and delegates all persistence to
+ * {@link ILocationRepository}.
+ */
+@Injectable()
+export class LocationService implements ILocationService {
+  private readonly logger = new Logger(LocationService.name);
+
+  constructor(@Inject(LOCATION_REPOSITORY) private readonly repository: ILocationRepository) {}
+
+  @LogExecutionTime()
+  async create(dto: CreateLocationDto): Promise<ILocation> {
+    const parent = await this.resolveAndValidateParent(dto.type, dto.parentId);
+    this.validateTypeAttributes(dto.type, dto);
+
+    const openDays = dto.openDays ? normaliseOpenDays(dto.openDays) : null;
+    await this.assertWithinParentOpenDays(openDays, parent);
+
+    const saved = await this.repository.save({
+      name: dto.name,
+      type: dto.type,
+      description: dto.description ?? null,
+      capacity: dto.capacity ?? null,
+      openTime: dto.openTime ? normaliseTime(dto.openTime) : null,
+      closeTime: dto.closeTime ? normaliseTime(dto.closeTime) : null,
+      openDays,
+      department: dto.department ?? null,
+      isActive: dto.isActive ?? true,
+      parentId: parent?.id ?? null,
+      parent: parent ?? null,
+    });
+
+    this.logger.log(`Created ${saved.type} "${saved.name}" (${saved.id})`);
+    return saved;
+  }
+
+  @LogExecutionTime()
+  async findTree(rootId?: string): Promise<ILocation[]> {
+    if (rootId) {
+      const root = await this.getOrThrow(rootId);
+      return [await this.repository.findSubtree(root)];
+    }
+    return this.repository.findTrees();
+  }
+
+  @LogExecutionTime()
+  findAll(query: FindLocationsQueryDto): Promise<ILocation[]> {
+    return this.repository.findMany(query);
+  }
+
+  @LogExecutionTime()
+  async findOne(id: string): Promise<ILocation> {
+    const location = await this.getOrThrow(id);
+    location.children = await this.repository.findDirectChildren(location);
+    return location;
+  }
+
+  @LogExecutionTime()
+  async update(id: string, dto: UpdateLocationDto): Promise<ILocation> {
+    const location = await this.getOrThrow(id);
+
+    if (dto.name !== undefined) location.name = dto.name;
+    if (dto.description !== undefined) location.description = dto.description;
+    if (dto.isActive !== undefined) location.isActive = dto.isActive;
+
+    // Room-only attributes.
+    const touchesRoomAttrs =
+      dto.capacity !== undefined ||
+      dto.openTime !== undefined ||
+      dto.closeTime !== undefined ||
+      dto.department !== undefined;
+
+    if (touchesRoomAttrs && location.type !== LocationType.ROOM) {
+      throw new BusinessRuleException(
+        `capacity, openTime, closeTime and department can only be set on ROOM nodes (this is a ${location.type}).`,
+      );
+    }
+
+    if (dto.capacity !== undefined) location.capacity = dto.capacity;
+    if (dto.department !== undefined) location.department = dto.department;
+    if (dto.openTime !== undefined) location.openTime = normaliseTime(dto.openTime);
+    if (dto.closeTime !== undefined) location.closeTime = normaliseTime(dto.closeTime);
+
+    if (location.openTime && location.closeTime) {
+      assertTimeOrder(location.openTime, location.closeTime);
+    }
+
+    // Open days (allowed on any level) must stay within the parent's open days
+    // and must not exclude any day a descendant is already open on.
+    if (dto.openDays !== undefined) {
+      const newDays = normaliseOpenDays(dto.openDays);
+      const parent = location.parentId ? await this.repository.findById(location.parentId) : null;
+      await this.assertWithinParentOpenDays(newDays, parent);
+      await this.assertDescendantsWithinOpenDays(location, newDays);
+      location.openDays = newDays;
+    }
+
+    const saved = await this.repository.save(location);
+    this.logger.log(`Updated location ${saved.id}`);
+    return saved;
+  }
+
+  @LogExecutionTime()
+  async remove(id: string): Promise<RemoveLocationResult> {
+    const location = await this.getOrThrow(id);
+    const descendantCount = await this.repository.countDescendants(location);
+    // countDescendants includes the node itself.
+    const deletedDescendants = Math.max(descendantCount - 1, 0);
+
+    await this.repository.remove(location);
+    this.logger.warn(`Deleted location ${id} along with ${deletedDescendants} descendant(s).`);
+    return { id, deletedDescendants };
+  }
+
+  /** Load a single node or throw 404. */
+  private async getOrThrow(id: string): Promise<ILocation> {
+    const location = await this.repository.findById(id);
+    if (!location) {
+      throw new NotFoundException(`Location ${id} not found.`);
+    }
+    return location;
+  }
+
+  /** Validate that the requested type may be placed under the given parent. */
+  private async resolveAndValidateParent(
+    type: LocationType,
+    parentId?: string,
+  ): Promise<ILocation | null> {
+    const requiredParentType = REQUIRED_PARENT_TYPE[type];
+
+    if (requiredParentType === null) {
+      if (parentId) {
+        throw new BusinessRuleException(`${type} is a root node and must not have a parent.`);
+      }
+      return null;
+    }
+
+    if (!parentId) {
+      throw new BusinessRuleException(`${type} must have a parent of type ${requiredParentType}.`);
+    }
+
+    const parent = await this.repository.findById(parentId);
+    if (!parent) {
+      throw new NotFoundException(`Parent location ${parentId} not found.`);
+    }
+    if (parent.type !== requiredParentType) {
+      throw new BusinessRuleException(
+        `${type} must be placed under a ${requiredParentType}, but parent ${parentId} is a ${parent.type}.`,
+      );
+    }
+    return parent;
+  }
+
+  /**
+   * A location may only be open on days its parent is also open. `childDays` of
+   * `null` (open every day) is allowed only when the parent is unrestricted.
+   */
+  private async assertWithinParentOpenDays(
+    childDays: WeekDay[] | null,
+    parent: ILocation | null,
+  ): Promise<void> {
+    if (!parent) {
+      return; // Root node: no upper bound.
+    }
+    const parentEffective = effectiveOpenDays(await this.repository.findSelfAndAncestors(parent));
+    if (parentEffective === null) {
+      return; // Parent open every day: any child is within bounds.
+    }
+    // A child open "every day" (null) would exceed a restricted parent.
+    const days = childDays ?? null;
+    if (days === null) {
+      throw new BusinessRuleException(
+        `This location must specify open days within the parent's open days [${parentEffective.join(', ')}].`,
+      );
+    }
+    const extra = daysNotIn(days, parentEffective);
+    if (extra.length > 0) {
+      throw new BusinessRuleException(
+        `Open days [${extra.join(', ')}] are not allowed: the parent is only open on [${parentEffective.join(', ')}].`,
+      );
+    }
+  }
+
+  /**
+   * When narrowing a node's open days, ensure no descendant is left open on a
+   * day the node is now closed (which would break the subset invariant).
+   */
+  private async assertDescendantsWithinOpenDays(
+    node: ILocation,
+    newDays: WeekDay[],
+  ): Promise<void> {
+    const subtree = await this.repository.findSubtree(node);
+    for (const descendant of this.flattenDescendants(subtree)) {
+      if (descendant.openDays && descendant.openDays.length > 0) {
+        const extra = daysNotIn(descendant.openDays, newDays);
+        if (extra.length > 0) {
+          throw new BusinessRuleException(
+            `Cannot restrict open days to [${newDays.join(', ')}]: descendant "${descendant.name}" ` +
+              `is open on [${descendant.openDays.join(', ')}].`,
+          );
+        }
+      }
+    }
+  }
+
+  /** Flatten all descendants (excluding the root) of a loaded subtree. */
+  private flattenDescendants(root: ILocation): ILocation[] {
+    const out: ILocation[] = [];
+    const walk = (node: ILocation): void => {
+      for (const child of node.children ?? []) {
+        out.push(child);
+        walk(child);
+      }
+    };
+    walk(root);
+    return out;
+  }
+
+  /** Enforce room-only attributes are present for rooms and absent otherwise. */
+  private validateTypeAttributes(type: LocationType, dto: CreateLocationDto): void {
+    if (type === LocationType.ROOM) {
+      if (dto.capacity === undefined || dto.capacity === null) {
+        throw new BusinessRuleException('A ROOM requires a positive capacity.');
+      }
+      const hasOpen = !!dto.openTime;
+      const hasClose = !!dto.closeTime;
+      if (hasOpen !== hasClose) {
+        throw new BusinessRuleException('openTime and closeTime must be provided together.');
+      }
+      if (hasOpen && hasClose) {
+        assertTimeOrder(normaliseTime(dto.openTime!), normaliseTime(dto.closeTime!));
+      }
+      return;
+    }
+
+    const offenders: string[] = [];
+    if (dto.capacity !== undefined) offenders.push('capacity');
+    if (dto.openTime !== undefined) offenders.push('openTime');
+    if (dto.closeTime !== undefined) offenders.push('closeTime');
+    if (dto.department !== undefined) offenders.push('department');
+    if (offenders.length > 0) {
+      throw new BadRequestException(
+        `The following attributes are only valid on ROOM nodes: ${offenders.join(', ')}.`,
+      );
+    }
+  }
+}
