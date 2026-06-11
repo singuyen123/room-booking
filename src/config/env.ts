@@ -1,0 +1,74 @@
+import * as Joi from 'joi';
+
+/**
+ * Typed application configuration and environment validation.
+ *
+ * `loadConfiguration` is consumed by `@nestjs/config` (`load: [...]`) to expose
+ * a strongly-typed config object; `envValidationSchema` makes the app fail fast
+ * on misconfiguration.
+ */
+
+export interface AppConfig {
+  env: string;
+  port: number;
+  globalPrefix: string;
+}
+
+export interface DatabaseConfig {
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+  name: string;
+  synchronize: boolean;
+  logging: boolean;
+}
+
+export interface LoggingConfig {
+  level: string;
+  dir: string;
+}
+
+export interface Configuration {
+  app: AppConfig;
+  database: DatabaseConfig;
+  logging: LoggingConfig;
+}
+
+export const loadConfiguration = (): Configuration => ({
+  app: {
+    env: process.env.NODE_ENV ?? 'development',
+    port: parseInt(process.env.APP_PORT ?? '3000', 10),
+    globalPrefix: process.env.APP_GLOBAL_PREFIX ?? 'api',
+  },
+  database: {
+    host: process.env.DB_HOST ?? 'localhost',
+    port: parseInt(process.env.DB_PORT ?? '5432', 10),
+    username: process.env.DB_USERNAME ?? 'postgres',
+    password: process.env.DB_PASSWORD ?? 'postgres',
+    name: process.env.DB_NAME ?? 'room_booking',
+    synchronize: process.env.DB_SYNCHRONIZE === 'true',
+    logging: process.env.DB_LOGGING === 'true',
+  },
+  logging: {
+    level: process.env.LOG_LEVEL ?? 'info',
+    dir: process.env.LOG_DIR ?? 'logs',
+  },
+});
+
+export const envValidationSchema = Joi.object({
+  NODE_ENV: Joi.string().valid('development', 'production', 'test').default('development'),
+  APP_PORT: Joi.number().default(3000),
+  APP_GLOBAL_PREFIX: Joi.string().default('api'),
+
+  DB_HOST: Joi.string().default('localhost'),
+  DB_PORT: Joi.number().default(5432),
+  DB_USERNAME: Joi.string().required(),
+  DB_PASSWORD: Joi.string().allow('').required(),
+  DB_NAME: Joi.string().required(),
+  DB_SYNCHRONIZE: Joi.boolean().default(false),
+  DB_LOGGING: Joi.boolean().default(false),
+
+  LOG_LEVEL: Joi.string().valid('error', 'warn', 'info', 'debug', 'verbose').default('info'),
+  LOG_DIR: Joi.string().default('logs'),
+});
