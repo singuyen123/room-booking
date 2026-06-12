@@ -103,6 +103,18 @@ See [`.env.example`](.env.example):
 
 ## API overview
 
+All routes require a JWT (`Authorization: Bearer <token>`) except `POST /auth/login`
+and `GET /health`. Access by role:
+
+| Area        | `ADMIN` | `MANAGER` | `MEMBER`            |
+| ----------- | ------- | --------- | ------------------- |
+| Users       | ✅      | —         | —                   |
+| Departments | ✅      | ✅        | —                   |
+| Locations   | ✅      | ✅        | **read-only** (GET) |
+| Bookings    | ✅      | ✅        | ✅                  |
+
+`MEMBER`s may browse the location tree but cannot create, update or delete nodes.
+
 ### Departments
 | Method & path                   | Description                              |
 | ------------------------------- | ---------------------------------------- |

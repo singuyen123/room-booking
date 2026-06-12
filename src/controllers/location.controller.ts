@@ -58,6 +58,7 @@ export class LocationController {
   }
 
   @Get('tree')
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.MEMBER)
   @ApiOperation({
     summary: 'Retrieve the location tree',
     description:
@@ -71,6 +72,7 @@ export class LocationController {
   }
 
   @Get()
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.MEMBER)
   @ApiOperation({ summary: 'List locations (flat, filterable)' })
   @ApiOkResponse({ type: [Location] })
   findAll(@Query() query: FindLocationsQueryDto): Promise<ILocation[]> {
@@ -78,6 +80,7 @@ export class LocationController {
   }
 
   @Get(':id')
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.MEMBER)
   @ApiOperation({ summary: 'Get a single location with its direct children' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOkResponse({ type: Location })
