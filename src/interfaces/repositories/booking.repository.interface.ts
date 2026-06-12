@@ -8,7 +8,6 @@ export interface BookingCreateData {
   roomId: string;
   title: string;
   organizer: string;
-  department: string;
   attendeesCount: number;
   startTime: Date;
   endTime: Date;
@@ -18,7 +17,6 @@ export interface BookingCreateData {
 /** Filters + pagination for listing bookings. */
 export interface BookingFilter {
   roomId?: string;
-  department?: string;
   status?: BookingStatus;
   from?: Date;
   to?: Date;

@@ -60,7 +60,6 @@ export class BookingService implements IBookingService {
       roomId: dto.roomId,
       title: dto.title,
       organizer: dto.organizer,
-      department: dto.department,
       attendeesCount: dto.attendeesCount,
       startTime: dto.startTime,
       endTime: dto.endTime,

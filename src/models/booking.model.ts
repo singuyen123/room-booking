@@ -41,13 +41,6 @@ export class Booking implements IBooking {
   @Column({ length: 150 })
   organizer: string;
 
-  @ApiProperty({
-    description: 'Department the booking is made on behalf of.',
-    example: 'Engineering',
-  })
-  @Column({ length: 100 })
-  department: string;
-
   @ApiProperty({ example: 8 })
   @Column({ type: 'int' })
   attendeesCount: number;

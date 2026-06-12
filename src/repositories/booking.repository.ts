@@ -62,8 +62,6 @@ export class BookingRepository implements IBookingRepository {
     const qb = this.repo.createQueryBuilder('booking');
 
     if (filter.roomId) qb.andWhere('booking.roomId = :roomId', { roomId: filter.roomId });
-    if (filter.department)
-      qb.andWhere('booking.department = :department', { department: filter.department });
     if (filter.status) qb.andWhere('booking.status = :status', { status: filter.status });
     if (filter.from) qb.andWhere('booking.endTime >= :from', { from: filter.from });
     if (filter.to) qb.andWhere('booking.startTime <= :to', { to: filter.to });

@@ -32,7 +32,6 @@ are `timestamptz` (UTC).
             │                  │ roomId    uuid FK ───┘    │ id_descendant FK  │
             │                  │ title     varchar    │    │ PK(anc, desc)     │
             │                  │ organizer varchar    │    └───────────────────┘
-            │                  │ department varchar   │
             │                  │ attendeesCount int   │
             │                  │ startTime timestamptz│
             │                  │ endTime   timestamptz│
@@ -138,7 +137,6 @@ Example for `Building → Floor → Room`:
 | `roomId`         | uuid                          | NO   |                      | FK → `locations.id`, cascade   |
 | `title`          | varchar(200)                  | NO   |                      |                                |
 | `organizer`      | varchar(150)                  | NO   |                      |                                |
-| `department`     | varchar(100)                  | NO   |                      | Must match room dept if owned  |
 | `attendeesCount` | int                           | NO   |                      | ≤ room capacity                |
 | `startTime`      | timestamptz                   | NO   |                      |                                |
 | `endTime`        | timestamptz                   | NO   |                      | > `startTime`                  |

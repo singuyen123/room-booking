@@ -18,7 +18,6 @@ export interface IBooking {
   room?: ILocation;
   title: string;
   organizer: string;
-  department: string;
   attendeesCount: number;
   startTime: Date;
   endTime: Date;

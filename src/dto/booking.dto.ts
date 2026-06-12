@@ -28,11 +28,6 @@ export class CreateBookingDto {
   @MaxLength(150)
   organizer: string;
 
-  @ApiProperty({ example: 'Engineering', maxLength: 100 })
-  @IsString()
-  @MaxLength(100)
-  department: string;
-
   @ApiProperty({ example: 8, minimum: 1 })
   @IsInt()
   @Min(1)
@@ -61,11 +56,6 @@ export class FindBookingsQueryDto {
   @IsOptional()
   @IsUUID()
   roomId?: string;
-
-  @ApiPropertyOptional({ description: 'Filter by department.' })
-  @IsOptional()
-  @IsString()
-  department?: string;
 
   @ApiPropertyOptional({ enum: BookingStatus })
   @IsOptional()

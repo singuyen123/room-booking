@@ -135,7 +135,7 @@ See [`.env.example`](.env.example):
 | Method & path                     | Description                            |
 | --------------------------------- | -------------------------------------- |
 | `POST /bookings`                  | Create a booking (rule-checked)        |
-| `GET  /bookings`                  | List (`?roomId=&department=&status=&from=&to=&page=&limit=`) |
+| `GET  /bookings`                  | List (`?roomId=&status=&from=&to=&page=&limit=`) |
 | `GET  /bookings/:id`              | Get a booking                          |
 | `PATCH /bookings/:id/cancel`      | Cancel a booking                       |
 
@@ -158,10 +158,11 @@ curl -X POST localhost:3000/api/v1/locations -H 'Content-Type: application/json'
   -d '{"name":"Room A","type":"ROOM","parentId":"<FLOOR_ID>","capacity":10,
        "openTime":"08:00","closeTime":"18:00","departmentId":"<DEPARTMENT_ID>"}'
 
-# Book it (department must match the room's owning department)
+# Book it (the authenticated user must belong to the room's owning department)
 curl -X POST localhost:3000/api/v1/bookings -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <JWT>' \
   -d '{"roomId":"<ROOM_ID>","title":"Standup","organizer":"a@acme.com",
-       "department":"Engineering","attendeesCount":6,
+       "attendeesCount":6,
        "startTime":"2026-06-15T09:00:00Z","endTime":"2026-06-15T09:30:00Z"}'
 ```
 
