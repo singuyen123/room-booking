@@ -92,8 +92,6 @@ export class BookingService implements IBookingService {
     return saved;
   }
 
-  // --- Rule helpers -------------------------------------------------------
-
   private validateWindow(start: Date, end: Date): void {
     if (end.getTime() <= start.getTime()) {
       throw new BusinessRuleException('endTime must be after startTime.');
@@ -117,19 +115,13 @@ export class BookingService implements IBookingService {
         `Attendees (${dto.attendeesCount}) exceed room capacity (${room.capacity}).`,
       );
     }
-    if (room.department && room.department !== dto.department) {
+    if (room.department && room.department.name !== dto.department) {
       throw new BusinessRuleException(
-        `Room "${room.name}" is reserved for the ${room.department} department.`,
+        `Room "${room.name}" is reserved for the ${room.department.name} department.`,
       );
     }
   }
 
-  /**
-   * Open-days rule. The booking's weekday(s) must be among the room's effective
-   * open days — the intersection of the room's own open days with those of every
-   * ancestor (building, floor). A room (and chain) with no restriction is open
-   * every day.
-   */
   private async validateOpenDays(room: ILocation, start: Date, end: Date): Promise<void> {
     const chain = await this.locationRepository.findSelfAndAncestors(room);
     const openDays = effectiveOpenDays(chain);
@@ -147,11 +139,6 @@ export class BookingService implements IBookingService {
     }
   }
 
-  /**
-   * Operating-hours rule. Compares the UTC time-of-day of the booking window to
-   * the room's open/close window; the booking must start and end on the same
-   * UTC day. A room with no configured hours is always open.
-   */
   private validateOperatingHours(room: ILocation, start: Date, end: Date): void {
     if (!room.openTime || !room.closeTime) {
       return;

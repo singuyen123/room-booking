@@ -61,23 +61,28 @@ src/
 ├── app.ts                   # Entry point: bootstrap pipes, filters, interceptors, Swagger
 ├── app.module.ts            # Root module: config, logger, DB, feature (route) modules
 ├── controllers/             # Presentation layer (HTTP routing + OpenAPI)
+│   ├── department.controller.ts
 │   ├── location.controller.ts
 │   ├── booking.controller.ts
 │   └── health.controller.ts
 ├── services/                # Application/domain layer (business rules)
+│   ├── department.service.ts
 │   ├── location.service.ts
 │   └── booking.service.ts
 ├── repositories/            # Data-access layer (TypeORM)
+│   ├── department.repository.ts
 │   ├── location.repository.ts
 │   └── booking.repository.ts
 ├── interfaces/              # Contracts depended upon by the layers above
-│   ├── services/            # ILocationService, IBookingService (+ DI tokens)
-│   ├── repositories/        # ILocationRepository, IBookingRepository (+ DI tokens)
-│   └── models/              # ILocation, IBooking, enums, hierarchy rules
+│   ├── services/            # I{Department,Location,Booking}Service (+ DI tokens)
+│   ├── repositories/        # I{Department,Location,Booking}Repository (+ DI tokens)
+│   └── models/              # IDepartment, ILocation, IBooking, enums, hierarchy rules
 ├── models/                  # TypeORM entities implementing the model interfaces
+│   ├── department.model.ts
 │   ├── location.model.ts    # Closure-table tree entity
 │   └── booking.model.ts
 ├── routes/                  # NestJS feature modules (the "router" wiring)
+│   ├── department.routes.ts # Exports DEPARTMENT_REPOSITORY for locations to reuse
 │   ├── location.routes.ts   # Binds controller ↔ service ↔ repository via tokens
 │   └── booking.routes.ts
 ├── middlewares/             # Cross-cutting request handling
@@ -154,8 +159,9 @@ SQL alone):
 1. **Valid window** — `endTime > startTime`, not in the past.
 2. **Bookable target** — the location exists, is a `ROOM`, and is active.
 3. **Capacity** — `attendeesCount <= room.capacity`.
-4. **Department** — if the room is owned by a department, only that department
-   may book it.
+4. **Department** — if the room is owned by a department (`departmentId` → the
+   `departments` table), only that department may book it (the booking's
+   `department` must match the owning department's name).
 5. **Open days** — the booking's weekday(s) fall within the room's *effective*
    open days: the intersection of the room's own `openDays` with those of every
    ancestor (floor, building). A chain with no restriction is open every day.
@@ -227,6 +233,11 @@ room.
 
 | Method & path                        | Purpose                                  |
 | ------------------------------------ | ---------------------------------------- |
+| `POST   /api/v1/departments`         | Create a department                      |
+| `GET    /api/v1/departments`         | List departments                         |
+| `GET    /api/v1/departments/:id`     | Get a department                         |
+| `PATCH  /api/v1/departments/:id`     | Update a department                      |
+| `DELETE /api/v1/departments/:id`     | Delete a department (unassigns its rooms)|
 | `POST   /api/v1/locations`           | Create a node (building/floor/room)      |
 | `GET    /api/v1/locations/tree`      | Full tree (or subtree via `?rootId=`)    |
 | `GET    /api/v1/locations`           | Flat, filterable list                    |

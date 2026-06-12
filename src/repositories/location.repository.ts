@@ -26,7 +26,8 @@ export class LocationRepository implements ILocationRepository {
   }
 
   findById(id: string): Promise<Location | null> {
-    return this.tree.findOne({ where: { id } });
+    // Load the owning department so callers (responses, booking rule) can use it.
+    return this.tree.findOne({ where: { id }, relations: { department: true } });
   }
 
   findTrees(): Promise<Location[]> {
@@ -55,7 +56,7 @@ export class LocationRepository implements ILocationRepository {
   findMany(filter: LocationFilter): Promise<Location[]> {
     const where: FindOptionsWhere<Location> = {};
     if (filter.type) where.type = filter.type;
-    if (filter.department) where.department = filter.department;
+    if (filter.departmentId) where.departmentId = filter.departmentId;
     if (filter.isActive !== undefined) where.isActive = filter.isActive;
     return this.tree.find({ where, order: { type: 'ASC', name: 'ASC' } });
   }

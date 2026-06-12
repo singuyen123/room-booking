@@ -4,6 +4,8 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   Tree,
   TreeChildren,
@@ -11,6 +13,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { ILocation, LocationType, WeekDay } from '../interfaces/models/location.interface';
+import { Department } from './department.model';
 
 /**
  * Persistence model for a node in the building-location hierarchy.
@@ -81,12 +84,17 @@ export class Location implements ILocation {
   openDays: WeekDay[] | null;
 
   @ApiPropertyOptional({
-    description: 'Owning department. When set on a ROOM, only that department may book it.',
-    example: 'Engineering',
+    format: 'uuid',
+    nullable: true,
+    description: 'Owning department id. When set on a ROOM, only that department may book it.',
   })
   @Index()
-  @Column({ type: 'varchar', length: 100, nullable: true })
-  department: string | null;
+  @Column({ type: 'uuid', name: 'departmentId', nullable: true })
+  departmentId: string | null;
+
+  @ManyToOne(() => Department, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'departmentId' })
+  department?: Department | null;
 
   @ApiProperty()
   @Column({ type: 'boolean', default: true })

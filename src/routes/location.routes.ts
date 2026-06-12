@@ -6,6 +6,7 @@ import { LOCATION_SERVICE } from '../interfaces/services/location.service.interf
 import { Location } from '../models/location.model';
 import { LocationRepository } from '../repositories/location.repository';
 import { LocationService } from '../services/location.service';
+import { DepartmentRoutesModule } from './department.routes';
 
 /**
  * Location feature wiring (the NestJS equivalent of an Express router).
@@ -15,7 +16,7 @@ import { LocationService } from '../services/location.service';
  * (e.g. bookings) can reuse them.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([Location])],
+  imports: [TypeOrmModule.forFeature([Location]), DepartmentRoutesModule],
   controllers: [LocationController],
   providers: [
     { provide: LOCATION_REPOSITORY, useClass: LocationRepository },

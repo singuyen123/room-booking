@@ -6,7 +6,7 @@ export const LOCATION_REPOSITORY = 'LOCATION_REPOSITORY';
 /** Optional filters for a flat location listing. */
 export interface LocationFilter {
   type?: LocationType;
-  department?: string;
+  departmentId?: string;
   isActive?: boolean;
 }
 

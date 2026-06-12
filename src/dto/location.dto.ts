@@ -78,13 +78,13 @@ export class CreateLocationDto {
   openDays?: WeekDay[];
 
   @ApiPropertyOptional({
-    description: 'Owning department. When set on a ROOM, restricts who may book it.',
-    example: 'Engineering',
+    format: 'uuid',
+    description:
+      'Owning department id (ROOM only, optional). When set, only that department may book the room.',
   })
   @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  department?: string;
+  @IsUUID()
+  departmentId?: string;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
@@ -136,11 +136,13 @@ export class UpdateLocationDto {
   @ArrayUnique()
   openDays?: WeekDay[];
 
-  @ApiPropertyOptional({ example: 'Engineering' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Owning department id (ROOM only). Null clears ownership.',
+  })
   @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  department?: string;
+  @IsUUID()
+  departmentId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -155,10 +157,10 @@ export class FindLocationsQueryDto {
   @IsEnum(LocationType)
   type?: LocationType;
 
-  @ApiPropertyOptional({ description: 'Filter by owning department.' })
+  @ApiPropertyOptional({ format: 'uuid', description: 'Filter by owning department id.' })
   @IsOptional()
-  @IsString()
-  department?: string;
+  @IsUUID()
+  departmentId?: string;
 
   @ApiPropertyOptional({ description: 'Filter by active flag.' })
   @IsOptional()

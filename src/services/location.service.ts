@@ -11,6 +11,10 @@ import {
   LOCATION_REPOSITORY,
 } from '../interfaces/repositories/location.repository.interface';
 import {
+  DEPARTMENT_REPOSITORY,
+  IDepartmentRepository,
+} from '../interfaces/repositories/department.repository.interface';
+import {
   ILocationService,
   RemoveLocationResult,
 } from '../interfaces/services/location.service.interface';
@@ -34,7 +38,10 @@ import { LogExecutionTime } from '../utils/log-execution-time.decorator';
 export class LocationService implements ILocationService {
   private readonly logger = new Logger(LocationService.name);
 
-  constructor(@Inject(LOCATION_REPOSITORY) private readonly repository: ILocationRepository) {}
+  constructor(
+    @Inject(LOCATION_REPOSITORY) private readonly repository: ILocationRepository,
+    @Inject(DEPARTMENT_REPOSITORY) private readonly departmentRepository: IDepartmentRepository,
+  ) {}
 
   @LogExecutionTime()
   async create(dto: CreateLocationDto): Promise<ILocation> {
@@ -43,6 +50,7 @@ export class LocationService implements ILocationService {
 
     const openDays = dto.openDays ? normaliseOpenDays(dto.openDays) : null;
     await this.assertWithinParentOpenDays(openDays, parent);
+    await this.assertDepartmentExists(dto.departmentId);
 
     const saved = await this.repository.save({
       name: dto.name,
@@ -52,7 +60,7 @@ export class LocationService implements ILocationService {
       openTime: dto.openTime ? normaliseTime(dto.openTime) : null,
       closeTime: dto.closeTime ? normaliseTime(dto.closeTime) : null,
       openDays,
-      department: dto.department ?? null,
+      departmentId: dto.departmentId ?? null,
       isActive: dto.isActive ?? true,
       parentId: parent?.id ?? null,
       parent: parent ?? null,
@@ -96,16 +104,19 @@ export class LocationService implements ILocationService {
       dto.capacity !== undefined ||
       dto.openTime !== undefined ||
       dto.closeTime !== undefined ||
-      dto.department !== undefined;
+      dto.departmentId !== undefined;
 
     if (touchesRoomAttrs && location.type !== LocationType.ROOM) {
       throw new BusinessRuleException(
-        `capacity, openTime, closeTime and department can only be set on ROOM nodes (this is a ${location.type}).`,
+        `capacity, openTime, closeTime and departmentId can only be set on ROOM nodes (this is a ${location.type}).`,
       );
     }
 
     if (dto.capacity !== undefined) location.capacity = dto.capacity;
-    if (dto.department !== undefined) location.department = dto.department;
+    if (dto.departmentId !== undefined) {
+      await this.assertDepartmentExists(dto.departmentId);
+      location.departmentId = dto.departmentId;
+    }
     if (dto.openTime !== undefined) location.openTime = normaliseTime(dto.openTime);
     if (dto.closeTime !== undefined) location.closeTime = normaliseTime(dto.closeTime);
 
@@ -183,6 +194,17 @@ export class LocationService implements ILocationService {
    * A location may only be open on days its parent is also open. `childDays` of
    * `null` (open every day) is allowed only when the parent is unrestricted.
    */
+  /** Ensure a referenced owning department exists (when one is provided). */
+  private async assertDepartmentExists(departmentId?: string): Promise<void> {
+    if (!departmentId) {
+      return;
+    }
+    const department = await this.departmentRepository.findById(departmentId);
+    if (!department) {
+      throw new NotFoundException(`Department ${departmentId} not found.`);
+    }
+  }
+
   private async assertWithinParentOpenDays(
     childDays: WeekDay[] | null,
     parent: ILocation | null,
@@ -265,7 +287,7 @@ export class LocationService implements ILocationService {
     if (dto.capacity !== undefined) offenders.push('capacity');
     if (dto.openTime !== undefined) offenders.push('openTime');
     if (dto.closeTime !== undefined) offenders.push('closeTime');
-    if (dto.department !== undefined) offenders.push('department');
+    if (dto.departmentId !== undefined) offenders.push('departmentId');
     if (offenders.length > 0) {
       throw new BadRequestException(
         `The following attributes are only valid on ROOM nodes: ${offenders.join(', ')}.`,

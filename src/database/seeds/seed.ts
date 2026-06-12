@@ -1,5 +1,6 @@
 import dataSource from '../../config/database';
 import { LocationType, WeekDay } from '../../interfaces/models/location.interface';
+import { Department } from '../../models/department.model';
 import { Location } from '../../models/location.model';
 
 const WEEKDAYS = [WeekDay.MON, WeekDay.TUE, WeekDay.WED, WeekDay.THU, WeekDay.FRI];
@@ -30,6 +31,12 @@ async function run(): Promise<void> {
   }
 
   const save = (data: Partial<Location>) => treeRepo.save(treeRepo.create(data));
+
+  // Departments that can own rooms.
+  const deptRepo = dataSource.getRepository(Department);
+  const saveDept = (data: Partial<Department>) => deptRepo.save(deptRepo.create(data));
+  const executive = await saveDept({ name: 'Executive' });
+  const engineering = await saveDept({ name: 'Engineering' });
 
   // Building open Mon–Fri; descendants must stay within these days.
   const building = await save({
@@ -63,7 +70,7 @@ async function run(): Promise<void> {
     capacity: 20,
     openTime: '07:00:00',
     closeTime: '20:00:00',
-    department: 'Executive',
+    departmentId: executive.id,
   });
   await save({
     name: 'Engineering Room A',
@@ -72,7 +79,7 @@ async function run(): Promise<void> {
     capacity: 12,
     openTime: '08:00:00',
     closeTime: '19:00:00',
-    department: 'Engineering',
+    departmentId: engineering.id,
     openDays: [WeekDay.MON, WeekDay.TUE], // subset of First Floor's Mon–Wed
   });
   await save({
@@ -83,7 +90,7 @@ async function run(): Promise<void> {
   });
 
   // eslint-disable-next-line no-console
-  console.log('Seed complete: 1 building, 2 floors, 4 rooms.');
+  console.log('Seed complete: 2 departments, 1 building, 2 floors, 4 rooms.');
   await dataSource.destroy();
 }
 

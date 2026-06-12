@@ -13,6 +13,7 @@ import { buildWinstonOptions } from './config/logger';
 import { HealthController } from './controllers/health.controller';
 import { AuthMiddleware } from './middlewares/auth.middleware';
 import { CorrelationMiddleware } from './middlewares/correlation.middleware';
+import { DepartmentRoutesModule } from './routes/department.routes';
 import { LocationRoutesModule } from './routes/location.routes';
 import { BookingRoutesModule } from './routes/booking.routes';
 
@@ -45,6 +46,7 @@ import { BookingRoutesModule } from './routes/booking.routes';
     }),
 
     // Feature modules (routers).
+    DepartmentRoutesModule,
     LocationRoutesModule,
     BookingRoutesModule,
   ],

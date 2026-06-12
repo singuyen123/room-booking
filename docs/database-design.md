@@ -62,15 +62,31 @@ nodes (enforced in the service layer).
 | `openTime`    | time                  | YES  |                      | Room operating hours start              |
 | `closeTime`   | time                  | YES  |                      | Room operating hours end                |
 | `openDays`    | `locations_open_days_enum[]` | YES |               | Weekdays the location is open (multi). Null = every day. Any level. |
-| `department`  | varchar(100)          | YES  |                      | Owning dept; restricts who may book     |
+| `departmentId`| uuid                  | YES  |                      | Owning department (ROOM). FK → `departments.id`, `ON DELETE SET NULL` |
 | `isActive`    | boolean               | NO   | `true`               | Inactive rooms cannot be booked         |
 | `parentId`    | uuid                  | YES  |                      | FK → `locations.id`, `ON DELETE CASCADE`|
 | `createdAt`   | timestamptz           | NO   | `now()`              |                                         |
 | `updatedAt`   | timestamptz           | NO   | `now()`              |                                         |
 
-**Indexes:** `IDX_locations_type (type)`, `IDX_locations_department (department)`.
+**Indexes:** `IDX_locations_type (type)`, `IDX_locations_departmentId (departmentId)`.
 
-### 2.2 `locations_closure`
+### 2.2 `departments`
+
+An organisational unit that can own rooms. A ROOM's `departmentId` references a
+row here (nullable). When set, only that department may book the room.
+
+| Column        | Type         | Null | Default              | Notes                  |
+| ------------- | ------------ | ---- | -------------------- | ---------------------- |
+| `id`          | uuid         | NO   | `uuid_generate_v4()` | Primary key            |
+| `name`        | varchar(120) | NO   |                      | Unique                 |
+| `description` | text         | YES  |                      |                        |
+| `isActive`    | boolean      | NO   | `true`               |                        |
+| `createdAt`   | timestamptz  | NO   | `now()`              |                        |
+| `updatedAt`   | timestamptz  | NO   | `now()`              |                        |
+
+**Constraints:** `UQ_departments_name (name)`.
+
+### 2.3 `locations_closure`
 
 TypeORM-managed closure table storing every ancestor → descendant pair
 (including self-pairs). Enables single-join subtree and ancestry reads.
@@ -93,7 +109,7 @@ Example for `Building → Floor → Room`:
 | Floor       | Room          |
 | Room        | Room          |
 
-### 2.3 `bookings`
+### 2.4 `bookings`
 
 | Column           | Type                          | Null | Default              | Notes                          |
 | ---------------- | ----------------------------- | ---- | -------------------- | ------------------------------ |
@@ -119,9 +135,10 @@ Example for `Building → Floor → Room`:
 
 | Relationship                         | Cardinality | On delete |
 | ------------------------------------ | ----------- | --------- |
-| `locations.parentId → locations.id`  | self, 1:N   | CASCADE   |
-| `locations_closure.* → locations.id` | M:N (tree)  | CASCADE   |
-| `bookings.roomId → locations.id`     | N:1         | CASCADE   |
+| `locations.parentId → locations.id`     | self, 1:N   | CASCADE   |
+| `locations_closure.* → locations.id`    | M:N (tree)  | CASCADE   |
+| `locations.departmentId → departments.id` | N:1       | SET NULL  |
+| `bookings.roomId → locations.id`        | N:1         | CASCADE   |
 
 Deleting a location removes its entire subtree (via the closure-table cascade)
 and every booking attached to any removed room.

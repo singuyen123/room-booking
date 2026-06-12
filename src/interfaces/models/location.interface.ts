@@ -1,3 +1,5 @@
+import { IDepartment } from './department.interface';
+
 /**
  * Domain contract for a location node, independent of the persistence model.
  *
@@ -64,7 +66,9 @@ export interface ILocation {
   closeTime: string | null;
   /** Weekdays the location is open. `null` means open every day (unrestricted). */
   openDays: WeekDay[] | null;
-  department: string | null;
+  /** Owning department id (ROOM only, nullable). When set, only that department may book the room. */
+  departmentId: string | null;
+  department?: IDepartment | null;
   isActive: boolean;
   parentId: string | null;
   parent?: ILocation | null;

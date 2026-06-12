@@ -1,12 +1,13 @@
 import { Test } from '@nestjs/testing';
 import { ILocation, LocationType, WeekDay } from '../interfaces/models/location.interface';
 import { LOCATION_REPOSITORY } from '../interfaces/repositories/location.repository.interface';
+import { DEPARTMENT_REPOSITORY } from '../interfaces/repositories/department.repository.interface';
 import { LocationService } from './location.service';
 import { BusinessRuleException } from '../utils/helpers';
 
 /**
- * Unit tests for the hierarchy invariants in LocationService. The repository is
- * mocked behind its interface token, so no database is required.
+ * Unit tests for the hierarchy invariants in LocationService. The repositories
+ * are mocked behind their interface tokens, so no database is required.
  */
 describe('LocationService', () => {
   let service: LocationService;
@@ -15,11 +16,18 @@ describe('LocationService', () => {
     findById: jest.fn(),
     findSelfAndAncestors: jest.fn().mockResolvedValue([]),
   };
+  const departmentRepo = {
+    findById: jest.fn().mockResolvedValue({ id: 'dept-1', name: 'Engineering' }),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
     const moduleRef = await Test.createTestingModule({
-      providers: [LocationService, { provide: LOCATION_REPOSITORY, useValue: repo }],
+      providers: [
+        LocationService,
+        { provide: LOCATION_REPOSITORY, useValue: repo },
+        { provide: DEPARTMENT_REPOSITORY, useValue: departmentRepo },
+      ],
     }).compile();
     service = moduleRef.get(LocationService);
   });

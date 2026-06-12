@@ -101,12 +101,21 @@ See [`.env.example`](.env.example):
 
 ## API overview
 
+### Departments
+| Method & path                   | Description                              |
+| ------------------------------- | ---------------------------------------- |
+| `POST /departments`             | Create a department                      |
+| `GET  /departments`             | List departments (`?isActive=`)          |
+| `GET  /departments/:id`         | Get a department                         |
+| `PATCH /departments/:id`        | Update a department                      |
+| `DELETE /departments/:id`       | Delete (unassigns its rooms)             |
+
 ### Locations
 | Method & path                   | Description                              |
 | ------------------------------- | ---------------------------------------- |
 | `POST /locations`               | Create a building / floor / room         |
 | `GET  /locations/tree`          | Full tree (or subtree via `?rootId=`)    |
-| `GET  /locations`               | Flat list (`?type=&department=&isActive=`)|
+| `GET  /locations`               | Flat list (`?type=&departmentId=&isActive=`)|
 | `GET  /locations/:id`           | Node + direct children                   |
 | `PATCH /locations/:id`          | Update mutable attributes                |
 | `DELETE /locations/:id`         | Delete node + descendants                |
@@ -121,9 +130,13 @@ See [`.env.example`](.env.example):
 
 See [`docs/api-examples.http`](docs/api-examples.http) for ready-to-run requests.
 
-### Example: create a room and book it
+### Example: create a department, a room it owns, and book it
 ```bash
-# Create building → floor → room
+# Create a department (owner)
+curl -X POST localhost:3000/api/v1/departments -H 'Content-Type: application/json' \
+  -d '{"name":"Engineering"}'
+
+# Create building → floor → room (room owned by the department; departmentId is optional)
 curl -X POST localhost:3000/api/v1/locations -H 'Content-Type: application/json' \
   -d '{"name":"HQ","type":"BUILDING"}'
 
@@ -132,9 +145,9 @@ curl -X POST localhost:3000/api/v1/locations -H 'Content-Type: application/json'
 
 curl -X POST localhost:3000/api/v1/locations -H 'Content-Type: application/json' \
   -d '{"name":"Room A","type":"ROOM","parentId":"<FLOOR_ID>","capacity":10,
-       "openTime":"08:00","closeTime":"18:00","department":"Engineering"}'
+       "openTime":"08:00","closeTime":"18:00","departmentId":"<DEPARTMENT_ID>"}'
 
-# Book it
+# Book it (department must match the room's owning department)
 curl -X POST localhost:3000/api/v1/bookings -H 'Content-Type: application/json' \
   -d '{"roomId":"<ROOM_ID>","title":"Standup","organizer":"a@acme.com",
        "department":"Engineering","attendeesCount":6,
