@@ -30,6 +30,8 @@ export interface IUserRepository {
   update(id: string, patch: Partial<UserWriteData>): Promise<IUser>;
   findById(id: string): Promise<IUser | null>;
   findByEmail(email: string): Promise<IUser | null>;
+  /** Loads a user including the password hash (for credential verification). */
+  findByEmailWithPassword(email: string): Promise<(IUser & { password: string }) | null>;
   findMany(filter: UserFilter): Promise<IUser[]>;
   remove(id: string): Promise<void>;
 }

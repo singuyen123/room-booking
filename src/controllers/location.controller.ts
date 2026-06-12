@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -25,14 +26,18 @@ import {
 } from '@nestjs/swagger';
 import { CreateLocationDto, FindLocationsQueryDto, UpdateLocationDto } from '../dto/location.dto';
 import { ILocation } from '../interfaces/models/location.interface';
+import { UserRole } from '../interfaces/models/user.interface';
 import {
   ILocationService,
   LOCATION_SERVICE,
   RemoveLocationResult,
 } from '../interfaces/services/location.service.interface';
 import { Location } from '../models/location.model';
+import { Roles } from '../middlewares/auth.decorators';
 
 @ApiTags('locations')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN, UserRole.MANAGER)
 @Controller({ path: 'locations', version: '1' })
 export class LocationController {
   constructor(@Inject(LOCATION_SERVICE) private readonly locationService: ILocationService) {}

@@ -49,6 +49,10 @@ async function bootstrap(): Promise<void> {
         '(Building > Floor > Room) and a room booking system.',
     )
     .setVersion('1.0')
+    .addBearerAuth()
+    .addTag('auth', 'Authentication (login, JWT).')
+    .addTag('departments', 'Manage departments.')
+    .addTag('users', 'Manage users (admin only).')
     .addTag('locations', 'Manage the location hierarchy (CRUD + tree).')
     .addTag('bookings', 'Create and manage room bookings.')
     .build();

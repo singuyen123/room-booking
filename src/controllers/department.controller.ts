@@ -13,6 +13,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
@@ -27,13 +28,17 @@ import {
   UpdateDepartmentDto,
 } from '../dto/department.dto';
 import { IDepartment } from '../interfaces/models/department.interface';
+import { UserRole } from '../interfaces/models/user.interface';
 import {
   DEPARTMENT_SERVICE,
   IDepartmentService,
 } from '../interfaces/services/department.service.interface';
 import { Department } from '../models/department.model';
+import { Roles } from '../middlewares/auth.decorators';
 
 @ApiTags('departments')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN, UserRole.MANAGER)
 @Controller({ path: 'departments', version: '1' })
 export class DepartmentController {
   constructor(@Inject(DEPARTMENT_SERVICE) private readonly departmentService: IDepartmentService) {}

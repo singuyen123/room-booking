@@ -1,5 +1,6 @@
 import { Controller, Get, Version, VERSION_NEUTRAL } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../middlewares/auth.decorators';
 
 /**
  * Lightweight liveness endpoint for load balancers / orchestrators.
@@ -7,6 +8,7 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 @ApiTags('health')
 @Controller('health')
 export class HealthController {
+  @Public()
   @Get()
   @Version(VERSION_NEUTRAL)
   @ApiOperation({ summary: 'Liveness probe.' })

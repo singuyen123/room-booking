@@ -10,6 +10,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiBearerAuth,
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -20,11 +21,15 @@ import {
 } from '@nestjs/swagger';
 import { CreateBookingDto, FindBookingsQueryDto } from '../dto/booking.dto';
 import { IBooking } from '../interfaces/models/booking.interface';
+import { UserRole } from '../interfaces/models/user.interface';
 import { BOOKING_SERVICE, IBookingService } from '../interfaces/services/booking.service.interface';
 import { Booking } from '../models/booking.model';
 import { PaginatedResult } from '../utils/helpers';
+import { Roles } from '../middlewares/auth.decorators';
 
 @ApiTags('bookings')
+@ApiBearerAuth()
+@Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.MEMBER)
 @Controller({ path: 'bookings', version: '1' })
 export class BookingController {
   constructor(@Inject(BOOKING_SERVICE) private readonly bookingService: IBookingService) {}

@@ -19,5 +19,6 @@ import { DepartmentRoutesModule } from './department.routes';
     { provide: USER_REPOSITORY, useClass: UserRepository },
     { provide: USER_SERVICE, useClass: UserService },
   ],
+  exports: [USER_REPOSITORY],
 })
 export class UserRoutesModule {}

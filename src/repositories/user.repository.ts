@@ -38,6 +38,15 @@ export class UserRepository implements IUserRepository {
     return this.repo.findOne({ where: { email } });
   }
 
+  findByEmailWithPassword(email: string): Promise<User | null> {
+    // The password column is select:false, so request it explicitly.
+    return this.repo
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.email = :email', { email })
+      .getOne();
+  }
+
   findMany(filter: UserFilter): Promise<User[]> {
     const where: FindOptionsWhere<User> = {};
     if (filter.departmentId) where.departmentId = filter.departmentId;

@@ -29,10 +29,16 @@ export interface LoggingConfig {
   dir: string;
 }
 
+export interface AuthConfig {
+  jwtSecret: string;
+  jwtExpiresIn: string;
+}
+
 export interface Configuration {
   app: AppConfig;
   database: DatabaseConfig;
   logging: LoggingConfig;
+  auth: AuthConfig;
 }
 
 export const loadConfiguration = (): Configuration => ({
@@ -54,6 +60,10 @@ export const loadConfiguration = (): Configuration => ({
     level: process.env.LOG_LEVEL ?? 'info',
     dir: process.env.LOG_DIR ?? 'logs',
   },
+  auth: {
+    jwtSecret: process.env.JWT_SECRET ?? 'change-me-in-production',
+    jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '1d',
+  },
 });
 
 export const envValidationSchema = Joi.object({
@@ -71,4 +81,7 @@ export const envValidationSchema = Joi.object({
 
   LOG_LEVEL: Joi.string().valid('error', 'warn', 'info', 'debug', 'verbose').default('info'),
   LOG_DIR: Joi.string().default('logs'),
+
+  JWT_SECRET: Joi.string().min(16).required(),
+  JWT_EXPIRES_IN: Joi.string().default('1d'),
 });
