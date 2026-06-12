@@ -1,7 +1,8 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CreateBookingDto, FindBookingsQueryDto } from '../dto/booking.dto';
 import { BookingStatus, IBooking } from '../interfaces/models/booking.interface';
 import { ILocation, LocationType } from '../interfaces/models/location.interface';
+import { UserRole } from '../interfaces/models/user.interface';
 import {
   BOOKING_REPOSITORY,
   IBookingRepository,
@@ -10,7 +11,12 @@ import {
   ILocationRepository,
   LOCATION_REPOSITORY,
 } from '../interfaces/repositories/location.repository.interface';
+import {
+  IUserRepository,
+  USER_REPOSITORY,
+} from '../interfaces/repositories/user.repository.interface';
 import { IBookingService } from '../interfaces/services/booking.service.interface';
+import { AuthUser } from '../middlewares/jwt-auth.guard';
 import {
   BusinessRuleException,
   effectiveOpenDays,
@@ -33,10 +39,11 @@ export class BookingService implements IBookingService {
   constructor(
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepository: IBookingRepository,
     @Inject(LOCATION_REPOSITORY) private readonly locationRepository: ILocationRepository,
+    @Inject(USER_REPOSITORY) private readonly userRepository: IUserRepository,
   ) {}
 
   @LogExecutionTime()
-  async create(dto: CreateBookingDto): Promise<IBooking> {
+  async create(dto: CreateBookingDto, actor: AuthUser): Promise<IBooking> {
     this.validateWindow(dto.startTime, dto.endTime);
 
     const room = await this.locationRepository.findById(dto.roomId);
@@ -45,6 +52,7 @@ export class BookingService implements IBookingService {
     }
 
     this.validateRoom(room, dto);
+    await this.assertActorBelongsToRoomDepartment(room, actor);
     await this.validateOpenDays(room, dto.startTime, dto.endTime);
     this.validateOperatingHours(room, dto.startTime, dto.endTime);
 
@@ -115,9 +123,24 @@ export class BookingService implements IBookingService {
         `Attendees (${dto.attendeesCount}) exceed room capacity (${room.capacity}).`,
       );
     }
-    if (room.department && room.department.name !== dto.department) {
-      throw new BusinessRuleException(
-        `Room "${room.name}" is reserved for the ${room.department.name} department.`,
+  }
+
+  /**
+   * Department-ownership rule. If the room is owned by a department, the user
+   * making the booking must belong to that same department. ADMINs bypass this
+   * check; rooms with no owner can be booked by anyone.
+   */
+  private async assertActorBelongsToRoomDepartment(
+    room: ILocation,
+    actor: AuthUser,
+  ): Promise<void> {
+    if (!room.departmentId || actor.role === UserRole.ADMIN) {
+      return;
+    }
+    const user = await this.userRepository.findById(actor.id);
+    if (!user || user.departmentId !== room.departmentId) {
+      throw new ForbiddenException(
+        `You must belong to the "${room.department?.name ?? 'owning'}" department to book this room.`,
       );
     }
   }

@@ -26,6 +26,8 @@ import { BOOKING_SERVICE, IBookingService } from '../interfaces/services/booking
 import { Booking } from '../models/booking.model';
 import { PaginatedResult } from '../utils/helpers';
 import { Roles } from '../middlewares/auth.decorators';
+import { CurrentUser } from '../middlewares/current-user.decorator';
+import { AuthUser } from '../middlewares/jwt-auth.guard';
 
 @ApiTags('bookings')
 @ApiBearerAuth()
@@ -44,8 +46,8 @@ export class BookingController {
   @ApiCreatedResponse({ type: Booking })
   @ApiNotFoundResponse({ description: 'Room not found.' })
   @ApiUnprocessableEntityResponse({ description: 'A booking rule was violated.' })
-  create(@Body() dto: CreateBookingDto): Promise<IBooking> {
-    return this.bookingService.create(dto);
+  create(@Body() dto: CreateBookingDto, @CurrentUser() actor: AuthUser): Promise<IBooking> {
+    return this.bookingService.create(dto, actor);
   }
 
   @Get()

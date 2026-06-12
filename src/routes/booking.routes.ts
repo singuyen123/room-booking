@@ -7,13 +7,15 @@ import { Booking } from '../models/booking.model';
 import { BookingRepository } from '../repositories/booking.repository';
 import { BookingService } from '../services/booking.service';
 import { LocationRoutesModule } from './location.routes';
+import { UserRoutesModule } from './user.routes';
 
 /**
- * Booking feature wiring. Imports {@link LocationRoutesModule} to reuse the
- * exported LOCATION_REPOSITORY (the booking service needs to read the room).
+ * Booking feature wiring. Imports {@link LocationRoutesModule} (to read the room)
+ * and {@link UserRoutesModule} (to check the booking user's department) — reusing
+ * their exported repositories.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([Booking]), LocationRoutesModule],
+  imports: [TypeOrmModule.forFeature([Booking]), LocationRoutesModule, UserRoutesModule],
   controllers: [BookingController],
   providers: [
     { provide: BOOKING_REPOSITORY, useClass: BookingRepository },

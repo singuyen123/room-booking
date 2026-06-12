@@ -160,9 +160,11 @@ SQL alone):
 1. **Valid window** — `endTime > startTime`, not in the past.
 2. **Bookable target** — the location exists, is a `ROOM`, and is active.
 3. **Capacity** — `attendeesCount <= room.capacity`.
-4. **Department** — if the room is owned by a department (`departmentId` → the
-   `departments` table), only that department may book it (the booking's
-   `department` must match the owning department's name).
+4. **Department membership** — if the room is owned by a department
+   (`departmentId`), the **authenticated user must belong to that same
+   department** (their `user.departmentId` must match the room's). ADMINs bypass
+   this check; rooms with no owner can be booked by anyone. The user is resolved
+   from the JWT (`@CurrentUser`) and their current department read from the DB.
 5. **Open days** — the booking's weekday(s) fall within the room's *effective*
    open days: the intersection of the room's own `openDays` with those of every
    ancestor (floor, building). A chain with no restriction is open every day.
