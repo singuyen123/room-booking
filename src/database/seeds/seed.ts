@@ -1,7 +1,10 @@
+import * as bcrypt from 'bcryptjs';
 import dataSource from '../../config/database';
 import { LocationType, WeekDay } from '../../interfaces/models/location.interface';
+import { UserRole } from '../../interfaces/models/user.interface';
 import { Department } from '../../models/department.model';
 import { Location } from '../../models/location.model';
+import { User } from '../../models/user.model';
 
 const WEEKDAYS = [WeekDay.MON, WeekDay.TUE, WeekDay.WED, WeekDay.THU, WeekDay.FRI];
 
@@ -37,6 +40,19 @@ async function run(): Promise<void> {
   const saveDept = (data: Partial<Department>) => deptRepo.save(deptRepo.create(data));
   const executive = await saveDept({ name: 'Executive' });
   const engineering = await saveDept({ name: 'Engineering' });
+
+  // A sample admin user (password is stored hashed).
+  const userRepo = dataSource.getRepository(User);
+  await userRepo.save(
+    userRepo.create({
+      name: 'Admin User',
+      email: 'admin@acme.com',
+      phone: '+84 901 234 567',
+      password: await bcrypt.hash('Password123', 10),
+      departmentId: engineering.id,
+      role: UserRole.ADMIN,
+    }),
+  );
 
   // Building open Mon–Fri; descendants must stay within these days.
   const building = await save({
@@ -90,7 +106,7 @@ async function run(): Promise<void> {
   });
 
   // eslint-disable-next-line no-console
-  console.log('Seed complete: 2 departments, 1 building, 2 floors, 4 rooms.');
+  console.log('Seed complete: 2 departments, 1 user, 1 building, 2 floors, 4 rooms.');
   await dataSource.destroy();
 }
 

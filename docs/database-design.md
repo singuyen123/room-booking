@@ -86,7 +86,28 @@ row here (nullable). When set, only that department may book the room.
 
 **Constraints:** `UQ_departments_name (name)`.
 
-### 2.3 `locations_closure`
+### 2.3 `users`
+
+Application users. The password is stored **hashed** (bcrypt) in a column that
+is `select: false`, so it is never loaded by default queries nor returned by the
+API. A user optionally belongs to a department.
+
+| Column        | Type                      | Null | Default              | Notes                       |
+| ------------- | ------------------------- | ---- | -------------------- | --------------------------- |
+| `id`          | uuid                      | NO   | `uuid_generate_v4()` | Primary key                 |
+| `name`        | varchar(150)              | NO   |                      |                             |
+| `email`       | varchar(180)              | NO   |                      | Unique                      |
+| `phone`       | varchar(30)               | YES  |                      |                             |
+| `password`    | varchar(255)              | NO   |                      | bcrypt hash (never exposed) |
+| `departmentId`| uuid                      | YES  |                      | FK → `departments.id`, `ON DELETE SET NULL` |
+| `role`        | enum(`users_role_enum`)   | NO   | `MEMBER`             | `ADMIN` \| `MANAGER` \| `MEMBER` |
+| `isActive`    | boolean                   | NO   | `true`               |                             |
+| `createdAt`   | timestamptz               | NO   | `now()`              |                             |
+| `updatedAt`   | timestamptz               | NO   | `now()`              |                             |
+
+**Indexes:** `IDX_users_email (email, unique)`, `IDX_users_departmentId (departmentId)`.
+
+### 2.4 `locations_closure`
 
 TypeORM-managed closure table storing every ancestor → descendant pair
 (including self-pairs). Enables single-join subtree and ancestry reads.
@@ -109,7 +130,7 @@ Example for `Building → Floor → Room`:
 | Floor       | Room          |
 | Room        | Room          |
 
-### 2.4 `bookings`
+### 2.5 `bookings`
 
 | Column           | Type                          | Null | Default              | Notes                          |
 | ---------------- | ----------------------------- | ---- | -------------------- | ------------------------------ |
@@ -138,6 +159,7 @@ Example for `Building → Floor → Room`:
 | `locations.parentId → locations.id`     | self, 1:N   | CASCADE   |
 | `locations_closure.* → locations.id`    | M:N (tree)  | CASCADE   |
 | `locations.departmentId → departments.id` | N:1       | SET NULL  |
+| `users.departmentId → departments.id`   | N:1         | SET NULL  |
 | `bookings.roomId → locations.id`        | N:1         | CASCADE   |
 
 Deleting a location removes its entire subtree (via the closure-table cascade)

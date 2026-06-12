@@ -14,6 +14,7 @@ import { HealthController } from './controllers/health.controller';
 import { AuthMiddleware } from './middlewares/auth.middleware';
 import { CorrelationMiddleware } from './middlewares/correlation.middleware';
 import { DepartmentRoutesModule } from './routes/department.routes';
+import { UserRoutesModule } from './routes/user.routes';
 import { LocationRoutesModule } from './routes/location.routes';
 import { BookingRoutesModule } from './routes/booking.routes';
 
@@ -47,6 +48,7 @@ import { BookingRoutesModule } from './routes/booking.routes';
 
     // Feature modules (routers).
     DepartmentRoutesModule,
+    UserRoutesModule,
     LocationRoutesModule,
     BookingRoutesModule,
   ],

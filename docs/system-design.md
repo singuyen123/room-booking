@@ -62,6 +62,7 @@ src/
 ├── app.module.ts            # Root module: config, logger, DB, feature (route) modules
 ├── controllers/             # Presentation layer (HTTP routing + OpenAPI)
 │   ├── department.controller.ts
+│   ├── user.controller.ts
 │   ├── location.controller.ts
 │   ├── booking.controller.ts
 │   └── health.controller.ts
@@ -225,6 +226,9 @@ room.
   validates and shapes every payload.
 
 ### Security & operations
+- **Passwords** are hashed with bcrypt before persistence and stored in a
+  `select: false` column, so the hash is never loaded by default queries nor
+  returned by the API (responses are typed as `IUser`, which omits it).
 - `helmet` sets secure HTTP headers; CORS enabled.
 - URI API versioning (`/api/v1/...`).
 - Graceful shutdown hooks enabled.
@@ -238,6 +242,11 @@ room.
 | `GET    /api/v1/departments/:id`     | Get a department                         |
 | `PATCH  /api/v1/departments/:id`     | Update a department                      |
 | `DELETE /api/v1/departments/:id`     | Delete a department (unassigns its rooms)|
+| `POST   /api/v1/users`               | Create a user (password hashed)          |
+| `GET    /api/v1/users`               | List users                               |
+| `GET    /api/v1/users/:id`           | Get a user                               |
+| `PATCH  /api/v1/users/:id`           | Update a user                            |
+| `DELETE /api/v1/users/:id`           | Delete a user                            |
 | `POST   /api/v1/locations`           | Create a node (building/floor/room)      |
 | `GET    /api/v1/locations/tree`      | Full tree (or subtree via `?rootId=`)    |
 | `GET    /api/v1/locations`           | Flat, filterable list                    |

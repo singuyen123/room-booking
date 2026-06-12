@@ -19,6 +19,8 @@ OpenAPI documentation.
 - **Booking engine** enforcing: room-type, active state, capacity, department
   ownership, operating hours, and overlap-free scheduling (inside a
   `SERIALIZABLE` transaction).
+- **Departments & Users** management; rooms and users can belong to a department
+  (nullable). User passwords are **bcrypt-hashed** and never returned.
 - **Cross-cutting:** Winston logging (console + rotating files), **coordinated
   logging** via a per-request correlation id (`x-correlation-id`) threaded
   through every log line, **per-function execution-time** logging
@@ -109,6 +111,15 @@ See [`.env.example`](.env.example):
 | `GET  /departments/:id`         | Get a department                         |
 | `PATCH /departments/:id`        | Update a department                      |
 | `DELETE /departments/:id`       | Delete (unassigns its rooms)             |
+
+### Users
+| Method & path                   | Description                              |
+| ------------------------------- | ---------------------------------------- |
+| `POST /users`                   | Create a user (password hashed)          |
+| `GET  /users`                   | List users (`?departmentId=&role=&isActive=`) |
+| `GET  /users/:id`               | Get a user                               |
+| `PATCH /users/:id`              | Update a user                            |
+| `DELETE /users/:id`             | Delete a user                            |
 
 ### Locations
 | Method & path                   | Description                              |
