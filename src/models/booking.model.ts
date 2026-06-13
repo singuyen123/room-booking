@@ -45,6 +45,14 @@ export class Booking implements IBooking {
   @Column({ type: 'int' })
   attendeesCount: number;
 
+  @ApiProperty({
+    type: [String],
+    description: 'Invited attendee email addresses (notified on creation).',
+    example: ['alice@acme.com', 'bob@acme.com'],
+  })
+  @Column({ type: 'varchar', length: 320, array: true, default: '{}' })
+  invitees: string[];
+
   @ApiProperty({ type: String, format: 'date-time' })
   @Column({ type: 'timestamptz' })
   startTime: Date;

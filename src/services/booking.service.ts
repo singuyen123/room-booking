@@ -16,6 +16,7 @@ import {
   USER_REPOSITORY,
 } from '../interfaces/repositories/user.repository.interface';
 import { IBookingService } from '../interfaces/services/booking.service.interface';
+import { IMailService, MAIL_SERVICE } from '../interfaces/services/mail.service.interface';
 import { AuthUser } from '../middlewares/jwt-auth.guard';
 import {
   BusinessRuleException,
@@ -40,6 +41,7 @@ export class BookingService implements IBookingService {
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepository: IBookingRepository,
     @Inject(LOCATION_REPOSITORY) private readonly locationRepository: ILocationRepository,
     @Inject(USER_REPOSITORY) private readonly userRepository: IUserRepository,
+    @Inject(MAIL_SERVICE) private readonly mailService: IMailService,
   ) {}
 
   @LogExecutionTime()
@@ -61,6 +63,7 @@ export class BookingService implements IBookingService {
       title: dto.title,
       organizer: dto.organizer,
       attendeesCount: dto.attendeesCount,
+      invitees: dto.invitees ?? [],
       startTime: dto.startTime,
       endTime: dto.endTime,
       notes: dto.notes ?? null,
@@ -70,7 +73,43 @@ export class BookingService implements IBookingService {
       `Booked room ${room.name} (${room.id}) for "${saved.title}" ` +
         `[${saved.startTime.toISOString()} – ${saved.endTime.toISOString()}]`,
     );
+
+    await this.notifyInvitees(saved, room);
     return saved;
+  }
+
+  /**
+   * Email every invitee that they have been added to a booking. Delivery is
+   * best-effort: a transport failure is logged but never fails the booking,
+   * which is already committed by this point.
+   */
+  private async notifyInvitees(booking: IBooking, room: ILocation): Promise<void> {
+    if (!booking.invitees.length) {
+      return;
+    }
+
+    const subject = `Invitation: ${booking.title}`;
+    const body =
+      `You have been invited to "${booking.title}".\n` +
+      `Room: ${room.name}\n` +
+      `When: ${booking.startTime.toISOString()} – ${booking.endTime.toISOString()}\n` +
+      `Organizer: ${booking.organizer}` +
+      (booking.notes ? `\nNotes: ${booking.notes}` : '');
+
+    const results = await Promise.allSettled(
+      booking.invitees.map((to) => this.mailService.send({ to, subject, body })),
+    );
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed > 0) {
+      this.logger.warn(
+        `Sent ${booking.invitees.length - failed}/${booking.invitees.length} ` +
+          `invitation email(s) for booking ${booking.id}; ${failed} failed.`,
+      );
+    } else {
+      this.logger.log(
+        `Sent ${booking.invitees.length} invitation email(s) for booking ${booking.id}.`,
+      );
+    }
   }
 
   @LogExecutionTime()

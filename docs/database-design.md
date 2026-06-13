@@ -33,6 +33,7 @@ are `timestamptz` (UTC).
             │                  │ title     varchar    │    │ PK(anc, desc)     │
             │                  │ organizer varchar    │    └───────────────────┘
             │                  │ attendeesCount int   │
+            │                  │ invitees  varchar[]  │
             │                  │ startTime timestamptz│
             │                  │ endTime   timestamptz│
             │                  │ status    enum       │
@@ -138,6 +139,7 @@ Example for `Building → Floor → Room`:
 | `title`          | varchar(200)                  | NO   |                      |                                |
 | `organizer`      | varchar(150)                  | NO   |                      |                                |
 | `attendeesCount` | int                           | NO   |                      | ≤ room capacity                |
+| `invitees`       | varchar(320)[]                | NO   | `'{}'`               | Invited emails; each notified  |
 | `startTime`      | timestamptz                   | NO   |                      |                                |
 | `endTime`        | timestamptz                   | NO   |                      | > `startTime`                  |
 | `status`         | enum(`bookings_status_enum`)  | NO   | `CONFIRMED`          | `CONFIRMED` \| `CANCELLED`     |

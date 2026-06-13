@@ -19,6 +19,7 @@ export interface IBooking {
   title: string;
   organizer: string;
   attendeesCount: number;
+  invitees: string[];
   startTime: Date;
   endTime: Date;
   status: BookingStatus;

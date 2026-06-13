@@ -18,7 +18,8 @@ OpenAPI documentation.
 - **Tree & subtree retrieval** in a single query.
 - **Booking engine** enforcing: room-type, active state, capacity, department
   ownership, operating hours, and overlap-free scheduling (inside a
-  `SERIALIZABLE` transaction).
+  `SERIALIZABLE` transaction). Bookings carry a list of **invitee emails** who
+  are notified on creation (via a swappable `IMailService`; currently log-only).
 - **Departments & Users** management; rooms and users can belong to a department
   (nullable). User passwords are **bcrypt-hashed** and never returned.
 - **Cross-cutting:** Winston logging (console + rotating files), **coordinated
@@ -174,7 +175,7 @@ curl -X POST localhost:3000/api/v1/locations -H 'Content-Type: application/json'
 curl -X POST localhost:3000/api/v1/bookings -H 'Content-Type: application/json' \
   -H 'Authorization: Bearer <JWT>' \
   -d '{"roomId":"<ROOM_ID>","title":"Standup","organizer":"a@acme.com",
-       "attendeesCount":6,
+       "attendeesCount":6,"invitees":["alice@acme.com","bob@acme.com"],
        "startTime":"2026-06-15T09:00:00Z","endTime":"2026-06-15T09:30:00Z"}'
 ```
 

@@ -172,6 +172,12 @@ SQL alone):
    on a single day (rooms without hours are always open).
 7. **No overlap** — no existing `CONFIRMED` booking intersects the window.
 
+After the booking is committed, every address in `invitees` is sent an
+invitation through `IMailService`. Delivery is best-effort — a transport
+failure is logged but never rolls back or fails the booking. The current
+`LogMailService` only logs each message; swap in an SMTP/provider transport
+behind the `MAIL_SERVICE` token without touching the booking logic.
+
 Steps 2–6 plus the insert run inside a single **`SERIALIZABLE` transaction** so
 two concurrent requests cannot both pass the overlap check and double-book a
 room.

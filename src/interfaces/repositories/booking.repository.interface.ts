@@ -9,6 +9,7 @@ export interface BookingCreateData {
   title: string;
   organizer: string;
   attendeesCount: number;
+  invitees: string[];
   startTime: Date;
   endTime: Date;
   notes: string | null;

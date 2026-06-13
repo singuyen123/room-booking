@@ -3,9 +3,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { BookingController } from '../controllers/booking.controller';
 import { BOOKING_REPOSITORY } from '../interfaces/repositories/booking.repository.interface';
 import { BOOKING_SERVICE } from '../interfaces/services/booking.service.interface';
+import { MAIL_SERVICE } from '../interfaces/services/mail.service.interface';
 import { Booking } from '../models/booking.model';
 import { BookingRepository } from '../repositories/booking.repository';
 import { BookingService } from '../services/booking.service';
+import { LogMailService } from '../services/mail.service';
 import { LocationRoutesModule } from './location.routes';
 import { UserRoutesModule } from './user.routes';
 
@@ -20,6 +22,7 @@ import { UserRoutesModule } from './user.routes';
   providers: [
     { provide: BOOKING_REPOSITORY, useClass: BookingRepository },
     { provide: BOOKING_SERVICE, useClass: BookingService },
+    { provide: MAIL_SERVICE, useClass: LogMailService },
   ],
 })
 export class BookingRoutesModule {}
