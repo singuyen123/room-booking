@@ -5,6 +5,8 @@
   "parentRequired": "{type} phải có cha thuộc loại {allowed}.",
   "parentWrongType": "{type} phải nằm dưới {allowed}, nhưng cha {id} lại là {parentType}.",
   "roomNeedsCapacity": "ROOM cần có sức chứa là số dương.",
+  "capacityExceedsParent": "Tổng sức chứa của các địa điểm con ({total}) sẽ vượt quá sức chứa của địa điểm cha \"{parent}\" ({parentCapacity}).",
+  "capacityBelowChildren": "Sức chứa ({capacity}) nhỏ hơn tổng sức chứa của các địa điểm con ({childrenTotal}).",
   "openCloseTogether": "openTime và closeTime phải được cung cấp cùng nhau.",
   "roomOnlyAttrsCreate": "Các thuộc tính sau chỉ hợp lệ với node ROOM: {attrs}.",
   "roomOnlyAttrsUpdate": "capacity, openTime, closeTime và departmentId chỉ có thể đặt trên node ROOM (đây là {type}).",

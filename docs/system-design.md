@@ -153,6 +153,11 @@ SQL alone):
   declare a `capacity`.
 - Room-only attributes (`capacity`, `openTime`, `closeTime`, `department`) are
   rejected on non-room nodes.
+- **Capacity containment** — the combined `capacity` of a node's direct children
+  may not exceed the node's own `capacity`. Enforced on create and on capacity
+  updates, in both directions: adding/growing a child checks the parent's total;
+  shrinking a node checks it still covers its children. (Relevant for nested
+  rooms; parents without a capacity, e.g. floors, impose no limit.)
 
 ### 4.2 Bookings & rule engine
 

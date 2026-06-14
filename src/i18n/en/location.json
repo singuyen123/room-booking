@@ -5,6 +5,8 @@
   "parentRequired": "{type} must have a parent of type {allowed}.",
   "parentWrongType": "{type} must be placed under {allowed}, but parent {id} is a {parentType}.",
   "roomNeedsCapacity": "A ROOM requires a positive capacity.",
+  "capacityExceedsParent": "Total capacity of children ({total}) would exceed the parent \"{parent}\" capacity ({parentCapacity}).",
+  "capacityBelowChildren": "Capacity ({capacity}) is less than the total capacity of its children ({childrenTotal}).",
   "openCloseTogether": "openTime and closeTime must be provided together.",
   "roomOnlyAttrsCreate": "The following attributes are only valid on ROOM nodes: {attrs}.",
   "roomOnlyAttrsUpdate": "capacity, openTime, closeTime and departmentId can only be set on ROOM nodes (this is a {type}).",

@@ -52,6 +52,7 @@ export class LocationService implements ILocationService {
 
     const openDays = dto.openDays ? normaliseOpenDays(dto.openDays) : null;
     await this.assertWithinParentOpenDays(openDays, parent);
+    await this.assertCapacityWithinParent(dto.capacity ?? null, parent, null);
     await this.assertDepartmentExists(dto.departmentId);
 
     const saved = await this.repository.save({
@@ -114,7 +115,12 @@ export class LocationService implements ILocationService {
       );
     }
 
-    if (dto.capacity !== undefined) location.capacity = dto.capacity;
+    if (dto.capacity !== undefined) {
+      const parent = location.parentId ? await this.repository.findById(location.parentId) : null;
+      await this.assertCapacityWithinParent(dto.capacity, parent, location.id);
+      await this.assertCapacityCoversChildren(location, dto.capacity);
+      location.capacity = dto.capacity;
+    }
     if (dto.departmentId !== undefined) {
       await this.assertDepartmentExists(dto.departmentId);
       location.departmentId = dto.departmentId;
@@ -314,6 +320,55 @@ export class LocationService implements ILocationService {
       throw new BadRequestException(
         this.i18n.translate('location.roomOnlyAttrsCreate', {
           args: { attrs: offenders.join(', ') },
+        }),
+      );
+    }
+  }
+
+  /**
+   * The combined capacity of a node's direct children may not exceed the node's
+   * own capacity. Checked from the parent's perspective when a child is created
+   * or its capacity grows. No-op when the parent or child has no capacity.
+   */
+  private async assertCapacityWithinParent(
+    childCapacity: number | null,
+    parent: ILocation | null,
+    excludeChildId: string | null,
+  ): Promise<void> {
+    if (parent == null || parent.capacity == null || childCapacity == null) {
+      return;
+    }
+    const siblings = await this.repository.findDirectChildren(parent);
+    const siblingsTotal = siblings
+      .filter((c) => c.id !== excludeChildId)
+      .reduce((sum, c) => sum + (c.capacity ?? 0), 0);
+    const total = siblingsTotal + childCapacity;
+    if (total > parent.capacity) {
+      throw new BusinessRuleException(
+        this.i18n.translate('location.capacityExceedsParent', {
+          args: { total, parent: parent.name, parentCapacity: parent.capacity },
+        }),
+      );
+    }
+  }
+
+  /**
+   * When a node's capacity is reduced it must remain at least the combined
+   * capacity of its direct children.
+   */
+  private async assertCapacityCoversChildren(
+    node: ILocation,
+    newCapacity: number | null,
+  ): Promise<void> {
+    if (newCapacity == null) {
+      return;
+    }
+    const children = await this.repository.findDirectChildren(node);
+    const childrenTotal = children.reduce((sum, c) => sum + (c.capacity ?? 0), 0);
+    if (childrenTotal > newCapacity) {
+      throw new BusinessRuleException(
+        this.i18n.translate('location.capacityBelowChildren', {
+          args: { capacity: newCapacity, childrenTotal },
         }),
       );
     }

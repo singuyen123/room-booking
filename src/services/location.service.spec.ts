@@ -19,6 +19,7 @@ describe('LocationService', () => {
     save: jest.fn((x) => Promise.resolve({ id: 'generated-id', ...x })),
     findById: jest.fn(),
     findSelfAndAncestors: jest.fn().mockResolvedValue([]),
+    findDirectChildren: jest.fn().mockResolvedValue([]),
   };
   const departmentRepo = {
     findById: jest.fn().mockResolvedValue({ id: 'dept-1', name: 'Engineering' }),
@@ -26,6 +27,8 @@ describe('LocationService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    repo.findSelfAndAncestors.mockResolvedValue([]);
+    repo.findDirectChildren.mockResolvedValue([]);
     const moduleRef = await Test.createTestingModule({
       providers: [
         LocationService,
@@ -72,6 +75,56 @@ describe('LocationService', () => {
     });
     expect(result.id).toBe('generated-id');
     expect(result.parentId).toBe('r1');
+  });
+
+  it('rejects a child ROOM whose capacity overflows the parent ROOM total', async () => {
+    // Parent room holds 10; an existing child already takes 8.
+    repo.findById.mockResolvedValueOnce({
+      id: 'r1',
+      type: LocationType.ROOM,
+      name: 'Hall',
+      capacity: 10,
+    } as ILocation);
+    repo.findDirectChildren.mockResolvedValueOnce([{ id: 'c1', capacity: 8 } as ILocation]);
+
+    await expect(
+      service.create({ name: 'Pod', type: LocationType.ROOM, parentId: 'r1', capacity: 5 }),
+    ).rejects.toBeInstanceOf(BusinessRuleException);
+  });
+
+  it('accepts a child ROOM whose capacity fits within the parent ROOM total', async () => {
+    repo.findById.mockResolvedValueOnce({
+      id: 'r1',
+      type: LocationType.ROOM,
+      name: 'Hall',
+      capacity: 10,
+    } as ILocation);
+    repo.findDirectChildren.mockResolvedValueOnce([{ id: 'c1', capacity: 4 } as ILocation]);
+
+    const result = await service.create({
+      name: 'Pod',
+      type: LocationType.ROOM,
+      parentId: 'r1',
+      capacity: 5,
+    });
+    expect(result.capacity).toBe(5);
+  });
+
+  it('rejects reducing a ROOM capacity below the total of its children', async () => {
+    repo.findById.mockResolvedValueOnce({
+      id: 'r1',
+      type: LocationType.ROOM,
+      capacity: 10,
+      parentId: null,
+    } as ILocation);
+    repo.findDirectChildren.mockResolvedValueOnce([
+      { id: 'c1', capacity: 6 } as ILocation,
+      { id: 'c2', capacity: 3 } as ILocation,
+    ]);
+
+    await expect(service.update('r1', { capacity: 5 })).rejects.toBeInstanceOf(
+      BusinessRuleException,
+    );
   });
 
   it('rejects a ROOM without capacity', async () => {

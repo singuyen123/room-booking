@@ -15,7 +15,8 @@ OpenAPI documentation.
 
 - **Location hierarchy CRUD** with closure-table tree storage and full
   parent/type invariant enforcement (`BUILDING > FLOOR > ROOM`, with ROOMs
-  nesting to any depth — rooms within rooms).
+  nesting to any depth — rooms within rooms). Nested rooms' combined capacity
+  cannot exceed their parent's capacity.
 - **Tree & subtree retrieval** in a single query.
 - **Booking engine** enforcing: room-type, active state, capacity, department
   ownership, operating hours, and overlap-free scheduling (inside a
