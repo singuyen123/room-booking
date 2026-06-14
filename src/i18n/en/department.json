@@ -1,0 +1,4 @@
+{
+  "notFound": "Department {id} not found.",
+  "nameExists": "A department named \"{name}\" already exists."
+}

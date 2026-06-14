@@ -4,6 +4,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { WinstonModule } from 'nest-winston';
+import { AcceptLanguageResolver, I18nModule } from 'nestjs-i18n';
+import * as path from 'path';
 import { buildTypeOrmOptions } from './config/database';
 import {
   AuthConfig,
@@ -31,6 +33,17 @@ import { BookingRoutesModule } from './routes/booking.routes';
       load: [loadConfiguration],
       validationSchema: envValidationSchema,
       validationOptions: { abortEarly: false },
+    }),
+
+    // Internationalisation (English + Vietnamese). Language is resolved from
+    // the `Accept-Language` header, falling back to English.
+    I18nModule.forRoot({
+      fallbackLanguage: 'en',
+      loaderOptions: {
+        path: path.join(__dirname, 'i18n'),
+        watch: true,
+      },
+      resolvers: [AcceptLanguageResolver],
     }),
 
     // Application-wide Winston logger.

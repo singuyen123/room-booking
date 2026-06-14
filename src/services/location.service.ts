@@ -1,4 +1,5 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { I18nService } from 'nestjs-i18n';
 import { CreateLocationDto, FindLocationsQueryDto, UpdateLocationDto } from '../dto/location.dto';
 import {
   ALLOWED_PARENT_TYPES,
@@ -19,12 +20,12 @@ import {
   RemoveLocationResult,
 } from '../interfaces/services/location.service.interface';
 import {
-  assertTimeOrder,
   BusinessRuleException,
   daysNotIn,
   effectiveOpenDays,
   normaliseOpenDays,
   normaliseTime,
+  timeToSeconds,
 } from '../utils/helpers';
 import { LogExecutionTime } from '../utils/log-execution-time.decorator';
 
@@ -41,6 +42,7 @@ export class LocationService implements ILocationService {
   constructor(
     @Inject(LOCATION_REPOSITORY) private readonly repository: ILocationRepository,
     @Inject(DEPARTMENT_REPOSITORY) private readonly departmentRepository: IDepartmentRepository,
+    private readonly i18n: I18nService,
   ) {}
 
   @LogExecutionTime()
@@ -108,7 +110,7 @@ export class LocationService implements ILocationService {
 
     if (touchesRoomAttrs && location.type !== LocationType.ROOM) {
       throw new BusinessRuleException(
-        `capacity, openTime, closeTime and departmentId can only be set on ROOM nodes (this is a ${location.type}).`,
+        this.i18n.translate('location.roomOnlyAttrsUpdate', { args: { type: location.type } }),
       );
     }
 
@@ -121,7 +123,7 @@ export class LocationService implements ILocationService {
     if (dto.closeTime !== undefined) location.closeTime = normaliseTime(dto.closeTime);
 
     if (location.openTime && location.closeTime) {
-      assertTimeOrder(location.openTime, location.closeTime);
+      this.assertTimeOrder(location.openTime, location.closeTime);
     }
 
     // Open days (allowed on any level) must stay within the parent's open days
@@ -155,7 +157,7 @@ export class LocationService implements ILocationService {
   private async getOrThrow(id: string): Promise<ILocation> {
     const location = await this.repository.findById(id);
     if (!location) {
-      throw new NotFoundException(`Location ${id} not found.`);
+      throw new NotFoundException(this.i18n.translate('location.notFound', { args: { id } }));
     }
     return location;
   }
@@ -169,25 +171,31 @@ export class LocationService implements ILocationService {
 
     if (allowedParentTypes.length === 0) {
       if (parentId) {
-        throw new BusinessRuleException(`${type} is a root node and must not have a parent.`);
+        throw new BusinessRuleException(
+          this.i18n.translate('location.rootNoParent', { args: { type } }),
+        );
       }
       return null;
     }
 
+    const allowed = allowedParentTypes.join(this.i18n.translate('common.or'));
     if (!parentId) {
       throw new BusinessRuleException(
-        `${type} must have a parent of type ${allowedParentTypes.join(' or ')}.`,
+        this.i18n.translate('location.parentRequired', { args: { type, allowed } }),
       );
     }
 
     const parent = await this.repository.findById(parentId);
     if (!parent) {
-      throw new NotFoundException(`Parent location ${parentId} not found.`);
+      throw new NotFoundException(
+        this.i18n.translate('location.parentNotFound', { args: { id: parentId } }),
+      );
     }
     if (!allowedParentTypes.includes(parent.type)) {
       throw new BusinessRuleException(
-        `${type} must be placed under ${allowedParentTypes.join(' or ')}, ` +
-          `but parent ${parentId} is a ${parent.type}.`,
+        this.i18n.translate('location.parentWrongType', {
+          args: { type, allowed, id: parentId, parentType: parent.type },
+        }),
       );
     }
     return parent;
@@ -204,7 +212,9 @@ export class LocationService implements ILocationService {
     }
     const department = await this.departmentRepository.findById(departmentId);
     if (!department) {
-      throw new NotFoundException(`Department ${departmentId} not found.`);
+      throw new NotFoundException(
+        this.i18n.translate('department.notFound', { args: { id: departmentId } }),
+      );
     }
   }
 
@@ -223,13 +233,17 @@ export class LocationService implements ILocationService {
     const days = childDays ?? null;
     if (days === null) {
       throw new BusinessRuleException(
-        `This location must specify open days within the parent's open days [${parentEffective.join(', ')}].`,
+        this.i18n.translate('location.openDaysMustSpecify', {
+          args: { parentDays: parentEffective.join(', ') },
+        }),
       );
     }
     const extra = daysNotIn(days, parentEffective);
     if (extra.length > 0) {
       throw new BusinessRuleException(
-        `Open days [${extra.join(', ')}] are not allowed: the parent is only open on [${parentEffective.join(', ')}].`,
+        this.i18n.translate('location.openDaysExceedParent', {
+          args: { extra: extra.join(', '), parentDays: parentEffective.join(', ') },
+        }),
       );
     }
   }
@@ -248,8 +262,13 @@ export class LocationService implements ILocationService {
         const extra = daysNotIn(descendant.openDays, newDays);
         if (extra.length > 0) {
           throw new BusinessRuleException(
-            `Cannot restrict open days to [${newDays.join(', ')}]: descendant "${descendant.name}" ` +
-              `is open on [${descendant.openDays.join(', ')}].`,
+            this.i18n.translate('location.openDaysDescendant', {
+              args: {
+                newDays: newDays.join(', '),
+                name: descendant.name,
+                descDays: descendant.openDays.join(', '),
+              },
+            }),
           );
         }
       }
@@ -273,15 +292,15 @@ export class LocationService implements ILocationService {
   private validateTypeAttributes(type: LocationType, dto: CreateLocationDto): void {
     if (type === LocationType.ROOM) {
       if (dto.capacity === undefined || dto.capacity === null) {
-        throw new BusinessRuleException('A ROOM requires a positive capacity.');
+        throw new BusinessRuleException(this.i18n.translate('location.roomNeedsCapacity'));
       }
       const hasOpen = !!dto.openTime;
       const hasClose = !!dto.closeTime;
       if (hasOpen !== hasClose) {
-        throw new BusinessRuleException('openTime and closeTime must be provided together.');
+        throw new BusinessRuleException(this.i18n.translate('location.openCloseTogether'));
       }
       if (hasOpen && hasClose) {
-        assertTimeOrder(normaliseTime(dto.openTime!), normaliseTime(dto.closeTime!));
+        this.assertTimeOrder(normaliseTime(dto.openTime!), normaliseTime(dto.closeTime!));
       }
       return;
     }
@@ -293,7 +312,18 @@ export class LocationService implements ILocationService {
     if (dto.departmentId !== undefined) offenders.push('departmentId');
     if (offenders.length > 0) {
       throw new BadRequestException(
-        `The following attributes are only valid on ROOM nodes: ${offenders.join(', ')}.`,
+        this.i18n.translate('location.roomOnlyAttrsCreate', {
+          args: { attrs: offenders.join(', ') },
+        }),
+      );
+    }
+  }
+
+  /** Ensure `open` is strictly earlier than `close`; throws a translated error otherwise. */
+  private assertTimeOrder(open: string, close: string): void {
+    if (timeToSeconds(open) >= timeToSeconds(close)) {
+      throw new BusinessRuleException(
+        this.i18n.translate('location.timeOrder', { args: { open, close } }),
       );
     }
   }

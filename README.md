@@ -23,6 +23,10 @@ OpenAPI documentation.
   are notified on creation (via a swappable `IMailService`; currently log-only).
 - **Departments & Users** management; rooms and users can belong to a department
   (nullable). User passwords are **bcrypt-hashed** and never returned.
+- **Internationalisation (English + Vietnamese)** via `nestjs-i18n`. Every API
+  message — business rules, not-found/forbidden errors, database and validation
+  messages — is returned in the language requested by the `Accept-Language`
+  header, defaulting to English. See [Internationalisation](#internationalisation).
 - **Cross-cutting:** Winston logging (console + rotating files), **coordinated
   logging** via a per-request correlation id (`x-correlation-id`) threaded
   through every log line, **per-function execution-time** logging
@@ -39,6 +43,7 @@ OpenAPI documentation.
 | ORM            | TypeORM 0.3 (closure-table tree)|
 | Database       | PostgreSQL 16                   |
 | Validation     | class-validator / class-transformer |
+| i18n           | nestjs-i18n (English + Vietnamese) |
 | Logging        | Winston + nest-winston          |
 | API docs       | @nestjs/swagger (OpenAPI)       |
 
@@ -191,6 +196,31 @@ Every error returns a consistent shape:
   "timestamp": "2026-06-11T10:00:00.000Z"
 }
 ```
+
+### Internationalisation
+All API messages are available in **English (`en`, default)** and
+**Vietnamese (`vi`)**. The language is chosen from the `Accept-Language` request
+header; an unknown or missing value falls back to English.
+
+```bash
+# Vietnamese
+curl localhost:3000/api/v1/bookings -H 'Accept-Language: vi'
+# -> {"statusCode":401,"message":"Thiếu bearer token.", ...}
+
+# English (default)
+curl localhost:3000/api/v1/bookings
+# -> {"statusCode":401,"message":"Missing bearer token.", ...}
+```
+
+Translations live in [`src/i18n/<lang>/*.json`](src/i18n) (one file per domain:
+`common`, `auth`, `user`, `department`, `location`, `booking`, `validation`).
+Add a language by creating `src/i18n/<lang>/` with the same files — the loader
+picks it up and `nest build` copies it to `dist/` automatically. Services and the
+exception filter translate via `I18nService`/`I18nContext`; DTO validation uses
+`i18nValidationMessage` helpers in [`src/utils/i18n-validation.ts`](src/utils/i18n-validation.ts).
+
+> Note: invitation **emails** sent to attendees remain in English — they are an
+> outbound notification, not a response to the requester.
 
 ## Scripts
 

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { I18nService } from 'nestjs-i18n';
 import { DataSource, Repository } from 'typeorm';
 import {
   BookingCreateData,
@@ -22,6 +23,7 @@ export class BookingRepository implements IBookingRepository {
   constructor(
     @InjectRepository(Booking) private readonly repo: Repository<Booking>,
     @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly i18n: I18nService,
   ) {}
 
   createConfirmed(data: BookingCreateData): Promise<Booking> {
@@ -37,8 +39,12 @@ export class BookingRepository implements IBookingRepository {
 
       if (conflict) {
         throw new BusinessRuleException(
-          `Time slot conflicts with an existing booking ` +
-            `(${conflict.startTime.toISOString()} – ${conflict.endTime.toISOString()}).`,
+          this.i18n.translate('booking.slotConflict', {
+            args: {
+              start: conflict.startTime.toISOString(),
+              end: conflict.endTime.toISOString(),
+            },
+          }),
         );
       }
 

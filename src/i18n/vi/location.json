@@ -1,0 +1,15 @@
+{
+  "notFound": "Không tìm thấy địa điểm {id}.",
+  "parentNotFound": "Không tìm thấy địa điểm cha {id}.",
+  "rootNoParent": "{type} là node gốc và không được có cha.",
+  "parentRequired": "{type} phải có cha thuộc loại {allowed}.",
+  "parentWrongType": "{type} phải nằm dưới {allowed}, nhưng cha {id} lại là {parentType}.",
+  "roomNeedsCapacity": "ROOM cần có sức chứa là số dương.",
+  "openCloseTogether": "openTime và closeTime phải được cung cấp cùng nhau.",
+  "roomOnlyAttrsCreate": "Các thuộc tính sau chỉ hợp lệ với node ROOM: {attrs}.",
+  "roomOnlyAttrsUpdate": "capacity, openTime, closeTime và departmentId chỉ có thể đặt trên node ROOM (đây là {type}).",
+  "timeOrder": "openTime ({open}) phải sớm hơn closeTime ({close}).",
+  "openDaysMustSpecify": "Địa điểm này phải chỉ định ngày mở trong phạm vi ngày mở của cha [{parentDays}].",
+  "openDaysExceedParent": "Ngày mở [{extra}] không được phép: cha chỉ mở vào [{parentDays}].",
+  "openDaysDescendant": "Không thể giới hạn ngày mở thành [{newDays}]: địa điểm con \"{name}\" đang mở vào [{descDays}]."
+}

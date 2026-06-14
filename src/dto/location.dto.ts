@@ -14,17 +14,18 @@ import {
   Min,
 } from 'class-validator';
 import { LocationType, WeekDay } from '../interfaces/models/location.interface';
+import { Vm } from '../utils/i18n-validation';
 
 const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)(:([0-5]\d))?$/;
 
 export class CreateLocationDto {
   @ApiProperty({ example: 'Meeting Room 3A', maxLength: 150 })
-  @IsString()
-  @MaxLength(150)
+  @IsString(Vm.isString)
+  @MaxLength(150, Vm.maxLength)
   name: string;
 
   @ApiProperty({ enum: LocationType })
-  @IsEnum(LocationType)
+  @IsEnum(LocationType, Vm.isEnum)
   type: LocationType;
 
   @ApiPropertyOptional({
@@ -32,19 +33,19 @@ export class CreateLocationDto {
     description: 'Parent node id. Omit for BUILDING (root). Required for FLOOR and ROOM.',
   })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, Vm.isUUID)
   parentId?: string;
 
   @ApiPropertyOptional({ description: 'Free-text description.' })
   @IsOptional()
-  @IsString()
-  @MaxLength(2000)
+  @IsString(Vm.isString)
+  @MaxLength(2000, Vm.maxLength)
   description?: string;
 
   @ApiPropertyOptional({ description: 'Seating capacity. Required for ROOM.', example: 12 })
   @IsOptional()
-  @IsInt()
-  @Min(1)
+  @IsInt(Vm.isInt)
+  @Min(1, Vm.min)
   capacity?: number;
 
   @ApiPropertyOptional({
@@ -52,7 +53,7 @@ export class CreateLocationDto {
     example: '08:00',
   })
   @IsOptional()
-  @Matches(TIME_REGEX, { message: 'openTime must be in HH:mm or HH:mm:ss format' })
+  @Matches(TIME_REGEX, Vm.timeFormat)
   openTime?: string;
 
   @ApiPropertyOptional({
@@ -60,7 +61,7 @@ export class CreateLocationDto {
     example: '18:00',
   })
   @IsOptional()
-  @Matches(TIME_REGEX, { message: 'closeTime must be in HH:mm or HH:mm:ss format' })
+  @Matches(TIME_REGEX, Vm.timeFormat)
   closeTime?: string;
 
   @ApiPropertyOptional({
@@ -72,9 +73,9 @@ export class CreateLocationDto {
     example: [WeekDay.MON, WeekDay.TUE, WeekDay.WED, WeekDay.THU, WeekDay.FRI],
   })
   @IsOptional()
-  @IsEnum(WeekDay, { each: true })
-  @ArrayMinSize(1)
-  @ArrayUnique()
+  @IsEnum(WeekDay, Vm.isEnumEach)
+  @ArrayMinSize(1, Vm.arrayMinSize)
+  @ArrayUnique(Vm.arrayUnique)
   openDays?: WeekDay[];
 
   @ApiPropertyOptional({
@@ -83,12 +84,12 @@ export class CreateLocationDto {
       'Owning department id (ROOM only, optional). When set, only that department may book the room.',
   })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, Vm.isUUID)
   departmentId?: string;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
-  @IsBoolean()
+  @IsBoolean(Vm.isBoolean)
   isActive?: boolean;
 }
 
@@ -99,30 +100,30 @@ export class CreateLocationDto {
 export class UpdateLocationDto {
   @ApiPropertyOptional({ maxLength: 150 })
   @IsOptional()
-  @IsString()
-  @MaxLength(150)
+  @IsString(Vm.isString)
+  @MaxLength(150, Vm.maxLength)
   name?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
-  @MaxLength(2000)
+  @IsString(Vm.isString)
+  @MaxLength(2000, Vm.maxLength)
   description?: string;
 
   @ApiPropertyOptional({ example: 12 })
   @IsOptional()
-  @IsInt()
-  @Min(1)
+  @IsInt(Vm.isInt)
+  @Min(1, Vm.min)
   capacity?: number;
 
   @ApiPropertyOptional({ example: '08:00' })
   @IsOptional()
-  @Matches(TIME_REGEX, { message: 'openTime must be in HH:mm or HH:mm:ss format' })
+  @Matches(TIME_REGEX, Vm.timeFormat)
   openTime?: string;
 
   @ApiPropertyOptional({ example: '18:00' })
   @IsOptional()
-  @Matches(TIME_REGEX, { message: 'closeTime must be in HH:mm or HH:mm:ss format' })
+  @Matches(TIME_REGEX, Vm.timeFormat)
   closeTime?: string;
 
   @ApiPropertyOptional({
@@ -131,9 +132,9 @@ export class UpdateLocationDto {
     example: [WeekDay.MON, WeekDay.TUE, WeekDay.WED, WeekDay.THU, WeekDay.FRI],
   })
   @IsOptional()
-  @IsEnum(WeekDay, { each: true })
-  @ArrayMinSize(1)
-  @ArrayUnique()
+  @IsEnum(WeekDay, Vm.isEnumEach)
+  @ArrayMinSize(1, Vm.arrayMinSize)
+  @ArrayUnique(Vm.arrayUnique)
   openDays?: WeekDay[];
 
   @ApiPropertyOptional({
@@ -141,12 +142,12 @@ export class UpdateLocationDto {
     description: 'Owning department id (ROOM only). Null clears ownership.',
   })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, Vm.isUUID)
   departmentId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsBoolean()
+  @IsBoolean(Vm.isBoolean)
   isActive?: boolean;
 }
 
@@ -154,17 +155,17 @@ export class UpdateLocationDto {
 export class FindLocationsQueryDto {
   @ApiPropertyOptional({ enum: LocationType })
   @IsOptional()
-  @IsEnum(LocationType)
+  @IsEnum(LocationType, Vm.isEnum)
   type?: LocationType;
 
   @ApiPropertyOptional({ format: 'uuid', description: 'Filter by owning department id.' })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, Vm.isUUID)
   departmentId?: string;
 
   @ApiPropertyOptional({ description: 'Filter by active flag.' })
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
+  @IsBoolean(Vm.isBoolean)
   isActive?: boolean;
 }

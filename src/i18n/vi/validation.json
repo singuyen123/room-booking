@@ -1,0 +1,21 @@
+{
+  "NOT_EMPTY": "{property} không được để trống.",
+  "IS_STRING": "{property} phải là chuỗi ký tự.",
+  "IS_EMAIL": "{property} phải là địa chỉ email hợp lệ.",
+  "IS_INT": "{property} phải là số nguyên.",
+  "IS_NUMBER": "{property} phải là số.",
+  "IS_UUID": "{property} phải là UUID hợp lệ.",
+  "IS_ENUM": "{property} phải là giá trị hợp lệ.",
+  "IS_DATE": "{property} phải là ngày hợp lệ.",
+  "IS_BOOLEAN": "{property} phải là giá trị boolean.",
+  "IS_ARRAY": "{property} phải là một mảng.",
+  "MIN": "{property} không được nhỏ hơn {constraints.0}.",
+  "MAX": "{property} không được lớn hơn {constraints.0}.",
+  "MIN_LENGTH": "{property} phải có ít nhất {constraints.0} ký tự.",
+  "MAX_LENGTH": "{property} chỉ được tối đa {constraints.0} ký tự.",
+  "ARRAY_MAX_SIZE": "{property} chỉ được chứa tối đa {constraints.0} phần tử.",
+  "ARRAY_MIN_SIZE": "{property} phải chứa ít nhất {constraints.0} phần tử.",
+  "ARRAY_UNIQUE": "{property} phải chứa các giá trị duy nhất.",
+  "TIME_FORMAT": "{property} phải có định dạng HH:mm hoặc HH:mm:ss.",
+  "MATCHES": "{property} có định dạng không hợp lệ."
+}

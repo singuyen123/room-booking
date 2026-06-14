@@ -1,10 +1,14 @@
 import { ConflictException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { I18nService } from 'nestjs-i18n';
 import * as bcrypt from 'bcryptjs';
 import { DEPARTMENT_REPOSITORY } from '../interfaces/repositories/department.repository.interface';
 import { USER_REPOSITORY } from '../interfaces/repositories/user.repository.interface';
 import { UserRole } from '../interfaces/models/user.interface';
 import { UserService } from './user.service';
+
+/** Mock translator: returns the key so assertions stay language-independent. */
+const i18nMock = { translate: (key: string) => key } as unknown as I18nService;
 
 /**
  * Unit tests for UserService. Repositories are mocked behind their tokens, so
@@ -27,6 +31,7 @@ describe('UserService', () => {
         UserService,
         { provide: USER_REPOSITORY, useValue: repo },
         { provide: DEPARTMENT_REPOSITORY, useValue: departmentRepo },
+        { provide: I18nService, useValue: i18nMock },
       ],
     }).compile();
     service = moduleRef.get(UserService);

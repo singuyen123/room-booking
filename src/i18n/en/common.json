@@ -1,0 +1,7 @@
+{
+  "or": " or ",
+  "unexpectedError": "An unexpected error occurred.",
+  "unexpectedDbError": "An unexpected database error occurred.",
+  "uniqueViolation": "A record with the same unique value already exists.",
+  "fkViolation": "The operation violates a foreign-key constraint."
+}

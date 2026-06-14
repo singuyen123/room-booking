@@ -1,4 +1,5 @@
 import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { I18nService } from 'nestjs-i18n';
 import { CreateBookingDto, FindBookingsQueryDto } from '../dto/booking.dto';
 import { BookingStatus, IBooking } from '../interfaces/models/booking.interface';
 import { ILocation, LocationType } from '../interfaces/models/location.interface';
@@ -42,6 +43,7 @@ export class BookingService implements IBookingService {
     @Inject(LOCATION_REPOSITORY) private readonly locationRepository: ILocationRepository,
     @Inject(USER_REPOSITORY) private readonly userRepository: IUserRepository,
     @Inject(MAIL_SERVICE) private readonly mailService: IMailService,
+    private readonly i18n: I18nService,
   ) {}
 
   @LogExecutionTime()
@@ -50,7 +52,9 @@ export class BookingService implements IBookingService {
 
     const room = await this.locationRepository.findById(dto.roomId);
     if (!room) {
-      throw new NotFoundException(`Room ${dto.roomId} not found.`);
+      throw new NotFoundException(
+        this.i18n.translate('booking.roomNotFound', { args: { id: dto.roomId } }),
+      );
     }
 
     this.validateRoom(room, dto);
@@ -121,7 +125,7 @@ export class BookingService implements IBookingService {
   async findOne(id: string): Promise<IBooking> {
     const booking = await this.bookingRepository.findById(id);
     if (!booking) {
-      throw new NotFoundException(`Booking ${id} not found.`);
+      throw new NotFoundException(this.i18n.translate('booking.notFound', { args: { id } }));
     }
     return booking;
   }
@@ -130,7 +134,7 @@ export class BookingService implements IBookingService {
   async cancel(id: string): Promise<IBooking> {
     const booking = await this.findOne(id);
     if (booking.status === BookingStatus.CANCELLED) {
-      throw new BusinessRuleException('Booking is already cancelled.');
+      throw new BusinessRuleException(this.i18n.translate('booking.alreadyCancelled'));
     }
     booking.status = BookingStatus.CANCELLED;
     const saved = await this.bookingRepository.save(booking);
@@ -140,25 +144,29 @@ export class BookingService implements IBookingService {
 
   private validateWindow(start: Date, end: Date): void {
     if (end.getTime() <= start.getTime()) {
-      throw new BusinessRuleException('endTime must be after startTime.');
+      throw new BusinessRuleException(this.i18n.translate('booking.endAfterStart'));
     }
     if (start.getTime() < Date.now()) {
-      throw new BusinessRuleException('Cannot create a booking that starts in the past.');
+      throw new BusinessRuleException(this.i18n.translate('booking.notInPast'));
     }
   }
 
   private validateRoom(room: ILocation, dto: CreateBookingDto): void {
     if (room.type !== LocationType.ROOM) {
       throw new BusinessRuleException(
-        `Location ${room.id} is a ${room.type}; only ROOM locations can be booked.`,
+        this.i18n.translate('booking.notARoom', { args: { id: room.id, type: room.type } }),
       );
     }
     if (!room.isActive) {
-      throw new BusinessRuleException(`Room "${room.name}" is not active.`);
+      throw new BusinessRuleException(
+        this.i18n.translate('booking.roomInactive', { args: { name: room.name } }),
+      );
     }
     if (room.capacity != null && dto.attendeesCount > room.capacity) {
       throw new BusinessRuleException(
-        `Attendees (${dto.attendeesCount}) exceed room capacity (${room.capacity}).`,
+        this.i18n.translate('booking.capacityExceeded', {
+          args: { count: dto.attendeesCount, capacity: room.capacity },
+        }),
       );
     }
   }
@@ -178,7 +186,9 @@ export class BookingService implements IBookingService {
     const user = await this.userRepository.findById(actor.id);
     if (!user || user.departmentId !== room.departmentId) {
       throw new ForbiddenException(
-        `You must belong to the "${room.department?.name ?? 'owning'}" department to book this room.`,
+        this.i18n.translate('booking.departmentForbidden', {
+          args: { department: room.department?.name ?? 'owning' },
+        }),
       );
     }
   }
@@ -194,8 +204,13 @@ export class BookingService implements IBookingService {
     const closedDays = [...bookedDays].filter((d) => !openDays.includes(d));
     if (closedDays.length > 0) {
       throw new BusinessRuleException(
-        `Room "${room.name}" is not open on [${closedDays.join(', ')}]; ` +
-          `open days are [${openDays.join(', ')}].`,
+        this.i18n.translate('booking.closedOnDays', {
+          args: {
+            name: room.name,
+            closedDays: closedDays.join(', '),
+            openDays: openDays.join(', '),
+          },
+        }),
       );
     }
   }
@@ -210,16 +225,16 @@ export class BookingService implements IBookingService {
       start.getUTCMonth() === end.getUTCMonth() &&
       start.getUTCDate() === end.getUTCDate();
     if (!sameDay) {
-      throw new BusinessRuleException(
-        'A booking must start and end on the same day to satisfy operating hours.',
-      );
+      throw new BusinessRuleException(this.i18n.translate('booking.notSameDay'));
     }
 
     const open = timeToSeconds(room.openTime);
     const close = timeToSeconds(room.closeTime);
     if (secondsOfDayUTC(start) < open || secondsOfDayUTC(end) > close) {
       throw new BusinessRuleException(
-        `Booking must be within the room's operating hours (${room.openTime}–${room.closeTime} UTC).`,
+        this.i18n.translate('booking.outsideHours', {
+          args: { open: room.openTime, close: room.closeTime },
+        }),
       );
     }
   }

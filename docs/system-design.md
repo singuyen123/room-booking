@@ -205,6 +205,23 @@ room.
 - `BusinessRuleException` (HTTP 422) distinguishes domain-rule failures from
   plain input-validation failures (HTTP 400).
 
+### Internationalisation (i18n)
+- Powered by `nestjs-i18n`. Translations live in `src/i18n/<lang>/*.json`
+  (`en` + `vi`), grouped per domain; the language is resolved from the
+  `Accept-Language` header via `AcceptLanguageResolver`, defaulting to `en`.
+- **Where messages are translated:**
+  - *Services & booking repository* throw already-translated strings via
+    `I18nService` (language read from the request-scoped `I18nContext`).
+  - *DTO validation* uses `i18nValidationMessage` (see
+    `utils/i18n-validation.ts`); `I18nValidationPipe` emits i18n-encoded
+    constraints which `ErrorMiddleware` translates into the uniform envelope.
+  - *ErrorMiddleware* translates its own generic/database messages.
+  - *Guards* (`JwtAuthGuard`, `RolesGuard`) run **before** nestjs-i18n's
+    language interceptor, so they resolve the language directly from the header
+    (`utils/request-lang.ts`) and pass it explicitly to `translate`.
+- `nest build` copies `src/i18n/**/*.json` into `dist/` (configured in
+  `nest-cli.json` assets).
+
 ### Logging
 - **Winston** is the application-wide logger (via `nest-winston`), wired so all
   framework logs flow through it.

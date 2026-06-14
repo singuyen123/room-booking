@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { I18nService } from 'nestjs-i18n';
 import * as bcrypt from 'bcryptjs';
 import { CreateUserDto, FindUsersQueryDto, UpdateUserDto } from '../dto/user.dto';
 import { IUser, UserRole } from '../interfaces/models/user.interface';
@@ -28,6 +29,7 @@ export class UserService implements IUserService {
   constructor(
     @Inject(USER_REPOSITORY) private readonly repository: IUserRepository,
     @Inject(DEPARTMENT_REPOSITORY) private readonly departmentRepository: IDepartmentRepository,
+    private readonly i18n: I18nService,
   ) {}
 
   @LogExecutionTime()
@@ -97,7 +99,7 @@ export class UserService implements IUserService {
   private async getOrThrow(id: string): Promise<IUser> {
     const user = await this.repository.findById(id);
     if (!user) {
-      throw new NotFoundException(`User ${id} not found.`);
+      throw new NotFoundException(this.i18n.translate('user.notFound', { args: { id } }));
     }
     return user;
   }
@@ -105,7 +107,7 @@ export class UserService implements IUserService {
   private async assertEmailAvailable(email: string): Promise<void> {
     const existing = await this.repository.findByEmail(email);
     if (existing) {
-      throw new ConflictException(`A user with email "${email}" already exists.`);
+      throw new ConflictException(this.i18n.translate('user.emailExists', { args: { email } }));
     }
   }
 
@@ -115,7 +117,9 @@ export class UserService implements IUserService {
     }
     const department = await this.departmentRepository.findById(departmentId);
     if (!department) {
-      throw new NotFoundException(`Department ${departmentId} not found.`);
+      throw new NotFoundException(
+        this.i18n.translate('department.notFound', { args: { id: departmentId } }),
+      );
     }
   }
 }

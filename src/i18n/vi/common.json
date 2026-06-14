@@ -1,0 +1,7 @@
+{
+  "or": " hoặc ",
+  "unexpectedError": "Đã xảy ra lỗi không mong muốn.",
+  "unexpectedDbError": "Đã xảy ra lỗi cơ sở dữ liệu không mong muốn.",
+  "uniqueViolation": "Đã tồn tại bản ghi có giá trị duy nhất trùng lặp.",
+  "fkViolation": "Thao tác vi phạm ràng buộc khóa ngoại."
+}

@@ -1,9 +1,13 @@
 import { Test } from '@nestjs/testing';
+import { I18nService } from 'nestjs-i18n';
 import { ILocation, LocationType, WeekDay } from '../interfaces/models/location.interface';
 import { LOCATION_REPOSITORY } from '../interfaces/repositories/location.repository.interface';
 import { DEPARTMENT_REPOSITORY } from '../interfaces/repositories/department.repository.interface';
 import { LocationService } from './location.service';
 import { BusinessRuleException } from '../utils/helpers';
+
+/** Mock translator: returns the key so assertions stay language-independent. */
+const i18nMock = { translate: (key: string) => key } as unknown as I18nService;
 
 /**
  * Unit tests for the hierarchy invariants in LocationService. The repositories
@@ -27,6 +31,7 @@ describe('LocationService', () => {
         LocationService,
         { provide: LOCATION_REPOSITORY, useValue: repo },
         { provide: DEPARTMENT_REPOSITORY, useValue: departmentRepo },
+        { provide: I18nService, useValue: i18nMock },
       ],
     }).compile();
     service = moduleRef.get(LocationService);

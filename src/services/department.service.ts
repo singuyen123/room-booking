@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { I18nService } from 'nestjs-i18n';
 import {
   CreateDepartmentDto,
   FindDepartmentsQueryDto,
@@ -17,7 +18,10 @@ import { LogExecutionTime } from '../utils/log-execution-time.decorator';
 export class DepartmentService implements IDepartmentService {
   private readonly logger = new Logger(DepartmentService.name);
 
-  constructor(@Inject(DEPARTMENT_REPOSITORY) private readonly repository: IDepartmentRepository) {}
+  constructor(
+    @Inject(DEPARTMENT_REPOSITORY) private readonly repository: IDepartmentRepository,
+    private readonly i18n: I18nService,
+  ) {}
 
   @LogExecutionTime()
   async create(dto: CreateDepartmentDto): Promise<IDepartment> {
@@ -68,7 +72,7 @@ export class DepartmentService implements IDepartmentService {
   private async getOrThrow(id: string): Promise<IDepartment> {
     const department = await this.repository.findById(id);
     if (!department) {
-      throw new NotFoundException(`Department ${id} not found.`);
+      throw new NotFoundException(this.i18n.translate('department.notFound', { args: { id } }));
     }
     return department;
   }
@@ -76,7 +80,7 @@ export class DepartmentService implements IDepartmentService {
   private async assertNameAvailable(name: string): Promise<void> {
     const existing = await this.repository.findByName(name);
     if (existing) {
-      throw new ConflictException(`A department named "${name}" already exists.`);
+      throw new ConflictException(this.i18n.translate('department.nameExists', { args: { name } }));
     }
   }
 }

@@ -1,0 +1,15 @@
+{
+  "notFound": "Location {id} not found.",
+  "parentNotFound": "Parent location {id} not found.",
+  "rootNoParent": "{type} is a root node and must not have a parent.",
+  "parentRequired": "{type} must have a parent of type {allowed}.",
+  "parentWrongType": "{type} must be placed under {allowed}, but parent {id} is a {parentType}.",
+  "roomNeedsCapacity": "A ROOM requires a positive capacity.",
+  "openCloseTogether": "openTime and closeTime must be provided together.",
+  "roomOnlyAttrsCreate": "The following attributes are only valid on ROOM nodes: {attrs}.",
+  "roomOnlyAttrsUpdate": "capacity, openTime, closeTime and departmentId can only be set on ROOM nodes (this is a {type}).",
+  "timeOrder": "openTime ({open}) must be earlier than closeTime ({close}).",
+  "openDaysMustSpecify": "This location must specify open days within the parent's open days [{parentDays}].",
+  "openDaysExceedParent": "Open days [{extra}] are not allowed: the parent is only open on [{parentDays}].",
+  "openDaysDescendant": "Cannot restrict open days to [{newDays}]: descendant \"{name}\" is open on [{descDays}]."
+}

@@ -1,8 +1,9 @@
-import { ValidationPipe, VersioningType } from '@nestjs/common';
+import { VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
+import { I18nValidationPipe } from 'nestjs-i18n';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AppConfig } from './config/env';
@@ -29,8 +30,10 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix(appConfig.globalPrefix);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
 
+  // I18nValidationPipe behaves like the standard ValidationPipe but produces
+  // i18n-aware constraint messages, which ErrorMiddleware translates per request.
   app.useGlobalPipes(
-    new ValidationPipe({
+    new I18nValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,

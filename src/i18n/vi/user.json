@@ -1,0 +1,4 @@
+{
+  "notFound": "Không tìm thấy người dùng {id}.",
+  "emailExists": "Người dùng với email \"{email}\" đã tồn tại."
+}

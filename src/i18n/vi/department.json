@@ -1,0 +1,4 @@
+{
+  "notFound": "Không tìm thấy phòng ban {id}.",
+  "nameExists": "Phòng ban có tên \"{name}\" đã tồn tại."
+}

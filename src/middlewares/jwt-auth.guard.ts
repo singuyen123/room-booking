@@ -2,7 +2,9 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
+import { I18nService } from 'nestjs-i18n';
 import { UserRole } from '../interfaces/models/user.interface';
+import { resolveRequestLang } from '../utils/request-lang';
 import { IS_PUBLIC_KEY } from './auth.decorators';
 
 /** The authenticated principal attached to the request by the JWT guard. */
@@ -35,6 +37,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
+    private readonly i18n: I18nService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -47,9 +50,10 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<Request>();
+    const lang = resolveRequestLang(request);
     const token = this.extractToken(request);
     if (!token) {
-      throw new UnauthorizedException('Missing bearer token.');
+      throw new UnauthorizedException(this.i18n.translate('auth.missingToken', { lang }));
     }
 
     try {
@@ -57,7 +61,7 @@ export class JwtAuthGuard implements CanActivate {
       request.user = { id: payload.sub, email: payload.email, role: payload.role };
       return true;
     } catch {
-      throw new UnauthorizedException('Invalid or expired token.');
+      throw new UnauthorizedException(this.i18n.translate('auth.invalidToken', { lang }));
     }
   }
 

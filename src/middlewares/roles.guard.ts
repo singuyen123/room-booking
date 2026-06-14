@@ -1,7 +1,9 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
+import { I18nService } from 'nestjs-i18n';
 import { UserRole } from '../interfaces/models/user.interface';
+import { resolveRequestLang } from '../utils/request-lang';
 import { ROLES_KEY } from './auth.decorators';
 
 /**
@@ -11,7 +13,10 @@ import { ROLES_KEY } from './auth.decorators';
  */
 @Injectable()
 export class RolesGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly i18n: I18nService,
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
     const required = this.reflector.getAllAndOverride<UserRole[] | undefined>(ROLES_KEY, [
@@ -22,10 +27,14 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const { user } = context.switchToHttp().getRequest<Request>();
+    const request = context.switchToHttp().getRequest<Request>();
+    const { user } = request;
     if (!user || !required.includes(user.role)) {
       throw new ForbiddenException(
-        `This action requires one of the following roles: ${required.join(', ')}.`,
+        this.i18n.translate('auth.forbiddenRole', {
+          lang: resolveRequestLang(request),
+          args: { roles: required.join(', ') },
+        }),
       );
     }
     return true;

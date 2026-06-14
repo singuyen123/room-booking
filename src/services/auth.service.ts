@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { I18nService } from 'nestjs-i18n';
 import * as bcrypt from 'bcryptjs';
 import { LoginDto } from '../dto/auth.dto';
 import { AuthConfig } from '../config/env';
@@ -23,6 +24,7 @@ export class AuthService implements IAuthService {
     @Inject(USER_REPOSITORY) private readonly userRepository: IUserRepository,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly i18n: I18nService,
   ) {}
 
   async login(dto: LoginDto): Promise<LoginResult> {
@@ -30,10 +32,10 @@ export class AuthService implements IAuthService {
     const passwordOk = user ? await bcrypt.compare(dto.password, user.password) : false;
     if (!user || !passwordOk) {
       // Same message for unknown email and wrong password (no user enumeration).
-      throw new UnauthorizedException('Invalid email or password.');
+      throw new UnauthorizedException(this.i18n.translate('auth.invalidCredentials'));
     }
     if (!user.isActive) {
-      throw new UnauthorizedException('Account is inactive.');
+      throw new UnauthorizedException(this.i18n.translate('auth.inactiveAccount'));
     }
 
     const payload: JwtPayload = { sub: user.id, email: user.email, role: user.role };

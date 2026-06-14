@@ -12,85 +12,86 @@ import {
   MinLength,
 } from 'class-validator';
 import { UserRole } from '../interfaces/models/user.interface';
+import { Vm } from '../utils/i18n-validation';
 
 const PHONE_REGEX = /^[+]?[\d\s\-()]{7,20}$/;
 
 export class CreateUserDto {
   @ApiProperty({ example: 'Jane Doe', maxLength: 150 })
-  @IsString()
-  @MaxLength(150)
+  @IsString(Vm.isString)
+  @MaxLength(150, Vm.maxLength)
   name: string;
 
   @ApiProperty({ example: 'jane.doe@acme.com' })
-  @IsEmail()
-  @MaxLength(180)
+  @IsEmail({}, Vm.isEmail)
+  @MaxLength(180, Vm.maxLength)
   email: string;
 
   @ApiPropertyOptional({ example: '+84 901 234 567' })
   @IsOptional()
-  @Matches(PHONE_REGEX, { message: 'phone must be a valid phone number' })
+  @Matches(PHONE_REGEX, Vm.matches)
   phone?: string;
 
   @ApiProperty({ description: 'Plain password; stored hashed.', minLength: 8, writeOnly: true })
-  @IsString()
-  @MinLength(8)
-  @MaxLength(72)
+  @IsString(Vm.isString)
+  @MinLength(8, Vm.minLength)
+  @MaxLength(72, Vm.maxLength)
   password: string;
 
   @ApiPropertyOptional({ format: 'uuid', description: 'Department the user belongs to.' })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, Vm.isUUID)
   departmentId?: string;
 
   @ApiPropertyOptional({ enum: UserRole, default: UserRole.MEMBER })
   @IsOptional()
-  @IsEnum(UserRole)
+  @IsEnum(UserRole, Vm.isEnum)
   role?: UserRole;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
-  @IsBoolean()
+  @IsBoolean(Vm.isBoolean)
   isActive?: boolean;
 }
 
 export class UpdateUserDto {
   @ApiPropertyOptional({ maxLength: 150 })
   @IsOptional()
-  @IsString()
-  @MaxLength(150)
+  @IsString(Vm.isString)
+  @MaxLength(150, Vm.maxLength)
   name?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsEmail()
-  @MaxLength(180)
+  @IsEmail({}, Vm.isEmail)
+  @MaxLength(180, Vm.maxLength)
   email?: string;
 
   @ApiPropertyOptional({ example: '+84 901 234 567' })
   @IsOptional()
-  @Matches(PHONE_REGEX, { message: 'phone must be a valid phone number' })
+  @Matches(PHONE_REGEX, Vm.matches)
   phone?: string;
 
   @ApiPropertyOptional({ minLength: 8, writeOnly: true })
   @IsOptional()
-  @IsString()
-  @MinLength(8)
-  @MaxLength(72)
+  @IsString(Vm.isString)
+  @MinLength(8, Vm.minLength)
+  @MaxLength(72, Vm.maxLength)
   password?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, Vm.isUUID)
   departmentId?: string;
 
   @ApiPropertyOptional({ enum: UserRole })
   @IsOptional()
-  @IsEnum(UserRole)
+  @IsEnum(UserRole, Vm.isEnum)
   role?: UserRole;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsBoolean()
+  @IsBoolean(Vm.isBoolean)
   isActive?: boolean;
 }
 
@@ -98,17 +99,17 @@ export class UpdateUserDto {
 export class FindUsersQueryDto {
   @ApiPropertyOptional({ format: 'uuid', description: 'Filter by department.' })
   @IsOptional()
-  @IsUUID()
+  @IsUUID(undefined, Vm.isUUID)
   departmentId?: string;
 
   @ApiPropertyOptional({ enum: UserRole })
   @IsOptional()
-  @IsEnum(UserRole)
+  @IsEnum(UserRole, Vm.isEnum)
   role?: UserRole;
 
   @ApiPropertyOptional({ description: 'Filter by active flag.' })
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
+  @IsBoolean(Vm.isBoolean)
   isActive?: boolean;
 }

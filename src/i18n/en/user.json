@@ -1,0 +1,4 @@
+{
+  "notFound": "User {id} not found.",
+  "emailExists": "A user with email \"{email}\" already exists."
+}

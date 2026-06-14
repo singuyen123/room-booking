@@ -1,0 +1,15 @@
+{
+  "notFound": "Booking {id} not found.",
+  "roomNotFound": "Room {id} not found.",
+  "notARoom": "Location {id} is a {type}; only ROOM locations can be booked.",
+  "roomInactive": "Room \"{name}\" is not active.",
+  "capacityExceeded": "Attendees ({count}) exceed room capacity ({capacity}).",
+  "departmentForbidden": "You must belong to the \"{department}\" department to book this room.",
+  "closedOnDays": "Room \"{name}\" is not open on [{closedDays}]; open days are [{openDays}].",
+  "notSameDay": "A booking must start and end on the same day to satisfy operating hours.",
+  "outsideHours": "Booking must be within the room's operating hours ({open}-{close} UTC).",
+  "endAfterStart": "endTime must be after startTime.",
+  "notInPast": "Cannot create a booking that starts in the past.",
+  "alreadyCancelled": "Booking is already cancelled.",
+  "slotConflict": "Time slot conflicts with an existing booking ({start} - {end})."
+}
