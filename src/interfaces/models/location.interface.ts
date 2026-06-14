@@ -10,10 +10,12 @@ import { IDepartment } from './department.interface';
 /**
  * The kind of node within the location hierarchy.
  *
- * The tree is strictly ordered: BUILDING > FLOOR > ROOM.
+ * The tree is ordered BUILDING > FLOOR > ROOM, but ROOMs may nest to any depth:
  *  - BUILDING is always a root (no parent).
  *  - FLOOR must be a child of a BUILDING.
- *  - ROOM must be a child of a FLOOR and is the only bookable node type.
+ *  - ROOM must be a child of a FLOOR or of another ROOM (rooms within rooms,
+ *    e.g. a meeting pod inside a hall), to any depth. ROOM is the only bookable
+ *    node type.
  */
 export enum LocationType {
   BUILDING = 'BUILDING',
@@ -22,13 +24,13 @@ export enum LocationType {
 }
 
 /**
- * Maps each location type to the type its parent must be.
- * `null` means the type must be a root node.
+ * Maps each location type to the parent types it may be placed under.
+ * An empty list means the type must be a root node (no parent).
  */
-export const REQUIRED_PARENT_TYPE: Record<LocationType, LocationType | null> = {
-  [LocationType.BUILDING]: null,
-  [LocationType.FLOOR]: LocationType.BUILDING,
-  [LocationType.ROOM]: LocationType.FLOOR,
+export const ALLOWED_PARENT_TYPES: Record<LocationType, LocationType[]> = {
+  [LocationType.BUILDING]: [],
+  [LocationType.FLOOR]: [LocationType.BUILDING],
+  [LocationType.ROOM]: [LocationType.FLOOR, LocationType.ROOM],
 };
 
 /**

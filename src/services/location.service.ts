@@ -1,9 +1,9 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CreateLocationDto, FindLocationsQueryDto, UpdateLocationDto } from '../dto/location.dto';
 import {
+  ALLOWED_PARENT_TYPES,
   ILocation,
   LocationType,
-  REQUIRED_PARENT_TYPE,
   WeekDay,
 } from '../interfaces/models/location.interface';
 import {
@@ -165,9 +165,9 @@ export class LocationService implements ILocationService {
     type: LocationType,
     parentId?: string,
   ): Promise<ILocation | null> {
-    const requiredParentType = REQUIRED_PARENT_TYPE[type];
+    const allowedParentTypes = ALLOWED_PARENT_TYPES[type];
 
-    if (requiredParentType === null) {
+    if (allowedParentTypes.length === 0) {
       if (parentId) {
         throw new BusinessRuleException(`${type} is a root node and must not have a parent.`);
       }
@@ -175,16 +175,19 @@ export class LocationService implements ILocationService {
     }
 
     if (!parentId) {
-      throw new BusinessRuleException(`${type} must have a parent of type ${requiredParentType}.`);
+      throw new BusinessRuleException(
+        `${type} must have a parent of type ${allowedParentTypes.join(' or ')}.`,
+      );
     }
 
     const parent = await this.repository.findById(parentId);
     if (!parent) {
       throw new NotFoundException(`Parent location ${parentId} not found.`);
     }
-    if (parent.type !== requiredParentType) {
+    if (!allowedParentTypes.includes(parent.type)) {
       throw new BusinessRuleException(
-        `${type} must be placed under a ${requiredParentType}, but parent ${parentId} is a ${parent.type}.`,
+        `${type} must be placed under ${allowedParentTypes.join(' or ')}, ` +
+          `but parent ${parentId} is a ${parent.type}.`,
       );
     }
     return parent;

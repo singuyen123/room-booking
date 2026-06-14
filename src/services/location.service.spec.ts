@@ -57,6 +57,18 @@ describe('LocationService', () => {
     ).rejects.toBeInstanceOf(BusinessRuleException);
   });
 
+  it('creates a ROOM nested under another ROOM (n-level)', async () => {
+    repo.findById.mockResolvedValueOnce({ id: 'r1', type: LocationType.ROOM } as ILocation);
+    const result = await service.create({
+      name: 'Pod inside Hall',
+      type: LocationType.ROOM,
+      parentId: 'r1',
+      capacity: 2,
+    });
+    expect(result.id).toBe('generated-id');
+    expect(result.parentId).toBe('r1');
+  });
+
   it('rejects a ROOM without capacity', async () => {
     repo.findById.mockResolvedValueOnce({ id: 'f1', type: LocationType.FLOOR } as ILocation);
     await expect(

@@ -148,7 +148,8 @@ closure table's fast, depth-independent reads are the best fit.
 SQL alone):
 - `BUILDING` is always a root (no parent).
 - `FLOOR` must be a child of a `BUILDING`.
-- `ROOM` must be a child of a `FLOOR`; it is the only bookable node and must
+- `ROOM` must be a child of a `FLOOR` **or of another `ROOM`** (rooms nest to
+  any depth, e.g. a pod inside a hall); it is the only bookable node and must
   declare a `capacity`.
 - Room-only attributes (`capacity`, `openTime`, `closeTime`, `department`) are
   rejected on non-room nodes.
