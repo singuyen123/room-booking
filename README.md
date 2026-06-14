@@ -102,6 +102,7 @@ See [`.env.example`](.env.example):
 | ----------------- | -------------- | -------------------------------------------- |
 | `APP_PORT`        | `3000`         | HTTP port                                    |
 | `APP_GLOBAL_PREFIX` | `api`        | Global route prefix                          |
+| `APP_TIMEZONE`    | `Asia/Ho_Chi_Minh` | IANA timezone for evaluating room operating hours & open days |
 | `DB_HOST`/`DB_PORT` | `localhost`/`5432` | PostgreSQL connection                  |
 | `DB_USERNAME`/`DB_PASSWORD`/`DB_NAME` | —    | PostgreSQL credentials                       |
 | `DB_SYNCHRONIZE`  | `false`        | Auto-sync schema (dev only)                  |

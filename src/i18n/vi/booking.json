@@ -7,7 +7,7 @@
   "departmentForbidden": "Bạn phải thuộc phòng ban \"{department}\" để đặt phòng này.",
   "closedOnDays": "Phòng \"{name}\" không mở vào [{closedDays}]; các ngày mở là [{openDays}].",
   "notSameDay": "Một lượt đặt phải bắt đầu và kết thúc trong cùng một ngày để thỏa mãn giờ hoạt động.",
-  "outsideHours": "Lượt đặt phải nằm trong giờ hoạt động của phòng ({open}-{close} UTC).",
+  "outsideHours": "Lượt đặt phải nằm trong giờ hoạt động của phòng ({open}-{close}, {tz}).",
   "endAfterStart": "endTime phải sau startTime.",
   "notInPast": "Không thể tạo lượt đặt bắt đầu trong quá khứ.",
   "alreadyCancelled": "Lượt đặt đã bị hủy.",

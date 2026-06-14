@@ -178,6 +178,13 @@ SQL alone):
    on a single day (rooms without hours are always open).
 7. **No overlap** — no existing `CONFIRMED` booking intersects the window.
 
+> **Timezone:** booking instants are stored/compared as UTC, but rules 5–6
+> evaluate the booking's *wall-clock* day and time in the configured business
+> timezone (`APP_TIMEZONE`, default `Asia/Ho_Chi_Minh`) — room `openTime`,
+> `closeTime` and `openDays` are local business values, not UTC. Conversion is
+> DST-correct via `zonedParts` (platform Intl). E.g. with `Asia/Ho_Chi_Minh`, a
+> booking at `06:00Z` is treated as `13:00` local.
+
 After the booking is committed, every address in `invitees` is sent an
 invitation through `IMailService`. Delivery is best-effort — a transport
 failure is logged but never rolls back or fails the booking. The current

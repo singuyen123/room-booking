@@ -1,5 +1,7 @@
 import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { I18nService } from 'nestjs-i18n';
+import { AppConfig } from '../config/env';
 import { CreateBookingDto, FindBookingsQueryDto } from '../dto/booking.dto';
 import { BookingStatus, IBooking } from '../interfaces/models/booking.interface';
 import { ILocation, LocationType } from '../interfaces/models/location.interface';
@@ -23,9 +25,8 @@ import {
   BusinessRuleException,
   effectiveOpenDays,
   PaginatedResult,
-  secondsOfDayUTC,
   timeToSeconds,
-  weekdayOfUTC,
+  zonedParts,
 } from '../utils/helpers';
 import { LogExecutionTime } from '../utils/log-execution-time.decorator';
 
@@ -37,6 +38,8 @@ import { LogExecutionTime } from '../utils/log-execution-time.decorator';
 @Injectable()
 export class BookingService implements IBookingService {
   private readonly logger = new Logger(BookingService.name);
+  /** Business timezone used to evaluate open days and operating hours. */
+  private readonly timezone: string;
 
   constructor(
     @Inject(BOOKING_REPOSITORY) private readonly bookingRepository: IBookingRepository,
@@ -44,7 +47,10 @@ export class BookingService implements IBookingService {
     @Inject(USER_REPOSITORY) private readonly userRepository: IUserRepository,
     @Inject(MAIL_SERVICE) private readonly mailService: IMailService,
     private readonly i18n: I18nService,
-  ) {}
+    configService: ConfigService,
+  ) {
+    this.timezone = configService.getOrThrow<AppConfig>('app').timezone;
+  }
 
   @LogExecutionTime()
   async create(dto: CreateBookingDto, actor: AuthUser): Promise<IBooking> {
@@ -200,7 +206,10 @@ export class BookingService implements IBookingService {
       return; // Open every day.
     }
 
-    const bookedDays = new Set([weekdayOfUTC(start), weekdayOfUTC(end)]);
+    const bookedDays = new Set([
+      zonedParts(start, this.timezone).weekday,
+      zonedParts(end, this.timezone).weekday,
+    ]);
     const closedDays = [...bookedDays].filter((d) => !openDays.includes(d));
     if (closedDays.length > 0) {
       throw new BusinessRuleException(
@@ -220,20 +229,20 @@ export class BookingService implements IBookingService {
       return;
     }
 
-    const sameDay =
-      start.getUTCFullYear() === end.getUTCFullYear() &&
-      start.getUTCMonth() === end.getUTCMonth() &&
-      start.getUTCDate() === end.getUTCDate();
+    const s = zonedParts(start, this.timezone);
+    const e = zonedParts(end, this.timezone);
+
+    const sameDay = s.year === e.year && s.month === e.month && s.day === e.day;
     if (!sameDay) {
       throw new BusinessRuleException(this.i18n.translate('booking.notSameDay'));
     }
 
     const open = timeToSeconds(room.openTime);
     const close = timeToSeconds(room.closeTime);
-    if (secondsOfDayUTC(start) < open || secondsOfDayUTC(end) > close) {
+    if (s.secondsOfDay < open || e.secondsOfDay > close) {
       throw new BusinessRuleException(
         this.i18n.translate('booking.outsideHours', {
-          args: { open: room.openTime, close: room.closeTime },
+          args: { open: room.openTime, close: room.closeTime, tz: this.timezone },
         }),
       );
     }

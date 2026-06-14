@@ -34,11 +34,6 @@ export function timeToSeconds(value: string): number {
   return Number(h) * 3600 + Number(m) * 60 + Number(s);
 }
 
-/** Seconds-of-day for a Date, computed in UTC. */
-export function secondsOfDayUTC(date: Date): number {
-  return date.getUTCHours() * 3600 + date.getUTCMinutes() * 60 + date.getUTCSeconds();
-}
-
 /** Ensure `open` is strictly earlier than `close`; throws otherwise. */
 export function assertTimeOrder(open: string, close: string): void {
   if (timeToSeconds(open) >= timeToSeconds(close)) {
@@ -48,20 +43,54 @@ export function assertTimeOrder(open: string, close: string): void {
   }
 }
 
-/** Maps `Date.getUTCDay()` (0 = Sunday) to the corresponding {@link WeekDay}. */
-const WEEKDAY_BY_UTC_INDEX: WeekDay[] = [
-  WeekDay.SUN,
-  WeekDay.MON,
-  WeekDay.TUE,
-  WeekDay.WED,
-  WeekDay.THU,
-  WeekDay.FRI,
-  WeekDay.SAT,
-];
+/** Maps the `en-US` short weekday name to the corresponding {@link WeekDay}. */
+const WEEKDAY_BY_NAME: Record<string, WeekDay> = {
+  Sun: WeekDay.SUN,
+  Mon: WeekDay.MON,
+  Tue: WeekDay.TUE,
+  Wed: WeekDay.WED,
+  Thu: WeekDay.THU,
+  Fri: WeekDay.FRI,
+  Sat: WeekDay.SAT,
+};
 
-/** The weekday a Date falls on, computed in UTC. */
-export function weekdayOfUTC(date: Date): WeekDay {
-  return WEEKDAY_BY_UTC_INDEX[date.getUTCDay()];
+/** A Date's wall-clock calendar parts as observed in a given IANA timezone. */
+export interface ZonedParts {
+  year: number;
+  month: number;
+  day: number;
+  /** Seconds since local midnight (0..86399). */
+  secondsOfDay: number;
+  weekday: WeekDay;
+}
+
+/**
+ * Resolve an absolute instant to its wall-clock parts in `timeZone`. Used so
+ * booking rules (open days, operating hours) compare against the room's *local*
+ * time rather than UTC. DST-correct via the platform Intl database.
+ */
+export function zonedParts(date: Date, timeZone: string): ZonedParts {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    weekday: 'short',
+  }).formatToParts(date);
+  const find = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return {
+    year: Number(find('year')),
+    month: Number(find('month')),
+    day: Number(find('day')),
+    secondsOfDay:
+      Number(find('hour')) * 3600 + Number(find('minute')) * 60 + Number(find('second')),
+    weekday: WEEKDAY_BY_NAME[find('weekday')],
+  };
 }
 
 /** Sort an open-days list into the canonical Monday-first order, de-duplicated. */

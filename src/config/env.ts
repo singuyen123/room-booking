@@ -12,6 +12,9 @@ export interface AppConfig {
   env: string;
   port: number;
   globalPrefix: string;
+  /** IANA timezone the business operates in; booking open-days and operating
+   * hours are evaluated against this zone (room times are local wall-clock). */
+  timezone: string;
 }
 
 export interface DatabaseConfig {
@@ -46,6 +49,7 @@ export const loadConfiguration = (): Configuration => ({
     env: process.env.NODE_ENV ?? 'development',
     port: parseInt(process.env.APP_PORT ?? '3000', 10),
     globalPrefix: process.env.APP_GLOBAL_PREFIX ?? 'api',
+    timezone: process.env.APP_TIMEZONE ?? 'Asia/Ho_Chi_Minh',
   },
   database: {
     host: process.env.DB_HOST ?? 'localhost',
@@ -70,6 +74,17 @@ export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string().valid('development', 'production', 'test').default('development'),
   APP_PORT: Joi.number().default(3000),
   APP_GLOBAL_PREFIX: Joi.string().default('api'),
+  APP_TIMEZONE: Joi.string()
+    .default('Asia/Ho_Chi_Minh')
+    .custom((value: string, helpers) => {
+      try {
+        // Throws RangeError for an unknown IANA timezone — fail fast on boot.
+        Intl.DateTimeFormat('en-US', { timeZone: value });
+        return value;
+      } catch {
+        return helpers.error('any.invalid');
+      }
+    }, 'IANA timezone'),
 
   DB_HOST: Joi.string().default('localhost'),
   DB_PORT: Joi.number().default(5432),

@@ -7,7 +7,7 @@ import {
   normaliseOpenDays,
   normaliseTime,
   timeToSeconds,
-  weekdayOfUTC,
+  zonedParts,
 } from './helpers';
 import { WeekDay } from '../interfaces/models/location.interface';
 
@@ -38,12 +38,27 @@ describe('helpers', () => {
     });
   });
 
-  describe('weekdays', () => {
-    it('weekdayOfUTC maps a date to its UTC weekday', () => {
-      // 2026-06-15 is a Monday.
-      expect(weekdayOfUTC(new Date('2026-06-15T09:00:00Z'))).toBe(WeekDay.MON);
-      // 2026-06-13 is a Saturday.
-      expect(weekdayOfUTC(new Date('2026-06-13T09:00:00Z'))).toBe(WeekDay.SAT);
+  describe('zonedParts', () => {
+    it('resolves wall-clock parts in the given timezone', () => {
+      // 06:00Z is 13:00 in UTC+7; same calendar day.
+      const p = zonedParts(new Date('2026-06-14T06:00:00Z'), 'Asia/Ho_Chi_Minh');
+      expect(p.secondsOfDay).toBe(13 * 3600);
+      expect(p.weekday).toBe(WeekDay.SUN); // 2026-06-14 is a Sunday
+      expect({ y: p.year, m: p.month, d: p.day }).toEqual({ y: 2026, m: 6, d: 14 });
+    });
+
+    it('rolls over to the next local day across the UTC midnight boundary', () => {
+      // 22:00Z Sunday is 05:00 Monday in UTC+7.
+      const p = zonedParts(new Date('2026-06-14T22:00:00Z'), 'Asia/Ho_Chi_Minh');
+      expect(p.weekday).toBe(WeekDay.MON);
+      expect(p.day).toBe(15);
+      expect(p.secondsOfDay).toBe(5 * 3600);
+    });
+
+    it('uses UTC when asked', () => {
+      const p = zonedParts(new Date('2026-06-15T09:00:00Z'), 'UTC');
+      expect(p.weekday).toBe(WeekDay.MON);
+      expect(p.secondsOfDay).toBe(9 * 3600);
     });
 
     it('normaliseOpenDays sorts and de-duplicates into Monday-first order', () => {

@@ -7,7 +7,7 @@
   "departmentForbidden": "You must belong to the \"{department}\" department to book this room.",
   "closedOnDays": "Room \"{name}\" is not open on [{closedDays}]; open days are [{openDays}].",
   "notSameDay": "A booking must start and end on the same day to satisfy operating hours.",
-  "outsideHours": "Booking must be within the room's operating hours ({open}-{close} UTC).",
+  "outsideHours": "Booking must be within the room's operating hours ({open}-{close}, {tz}).",
   "endAfterStart": "endTime must be after startTime.",
   "notInPast": "Cannot create a booking that starts in the past.",
   "alreadyCancelled": "Booking is already cancelled.",
