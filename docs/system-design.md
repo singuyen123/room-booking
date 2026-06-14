@@ -3,14 +3,18 @@
 ## 1. Overview
 
 A RESTful backend that manages a **hierarchical tree of building locations**
-(`Building > Floor > Room`) and a **room booking system** that enforces business
-rules around capacity, department ownership, operating hours and time-slot
-conflicts.
+(`Building > Floor > Room`, with rooms nestable to any depth) and a **room
+booking system** that enforces business rules around capacity, department
+ownership, operating hours (timezone-aware) and time-slot conflicts. Access is
+secured with **JWT authentication and role-based authorization**, and every API
+message is **bilingual (English + Vietnamese)**.
 
 - **Runtime:** Node.js 20 + TypeScript
 - **Framework:** NestJS 10 (modular, dependency-injected)
 - **ORM:** TypeORM 0.3 (closure-table tree strategy)
 - **Database:** PostgreSQL 16
+- **Auth:** JWT (`@nestjs/jwt`) + global guards (RBAC)
+- **i18n:** `nestjs-i18n` (`Accept-Language`, en/vi)
 - **Docs:** OpenAPI / Swagger (served at `/api/docs`)
 
 ## 2. Architectural style — Layered architecture
@@ -40,14 +44,14 @@ and persistence concerns.
 ### Request lifecycle
 
 ```
-Client ──HTTP──▶ Controller ──▶ Service ──▶ Repository ──▶ PostgreSQL
-                    │              │             │
-              ValidationPipe   Business      Closure-table
-              (DTO checks)     rules         tree queries
-                    │              │
-        LoggingInterceptor   BusinessRuleException
-                    │              │
-            AllExceptionsFilter (uniform error envelope)
+Client ──HTTP──▶ Guards ──▶ Controller ──▶ Service ──▶ Repository ──▶ PostgreSQL
+                   │            │              │             │
+            JwtAuthGuard   I18nValidationPipe Business   Closure-table
+            RolesGuard     (DTO checks)       rules       tree queries
+                   │            │              │
+            LoggingInterceptor (timing)   BusinessRuleException
+                   │                           │
+            ErrorMiddleware (uniform, i18n-translated error envelope)
 ```
 
 ## 3. Source structure (layer-first)
@@ -59,43 +63,54 @@ a concrete class. Wiring is done with NestJS dependency-injection tokens.
 ```
 src/
 ├── app.ts                   # Entry point: bootstrap pipes, filters, interceptors, Swagger
-├── app.module.ts            # Root module: config, logger, DB, feature (route) modules
+├── app.module.ts            # Root module: config, i18n, logger, DB, JWT, guards, route modules
 ├── controllers/             # Presentation layer (HTTP routing + OpenAPI)
+│   ├── auth.controller.ts   # POST /auth/login (public)
 │   ├── department.controller.ts
 │   ├── user.controller.ts
 │   ├── location.controller.ts
 │   ├── booking.controller.ts
 │   └── health.controller.ts
 ├── services/                # Application/domain layer (business rules)
+│   ├── auth.service.ts      # Credential check + JWT signing
 │   ├── department.service.ts
+│   ├── user.service.ts
 │   ├── location.service.ts
-│   └── booking.service.ts
+│   ├── booking.service.ts
+│   └── mail.service.ts      # LogMailService (invitee notifications; swappable transport)
 ├── repositories/            # Data-access layer (TypeORM)
 │   ├── department.repository.ts
+│   ├── user.repository.ts
 │   ├── location.repository.ts
 │   └── booking.repository.ts
 ├── interfaces/              # Contracts depended upon by the layers above
-│   ├── services/            # I{Department,Location,Booking}Service (+ DI tokens)
-│   ├── repositories/        # I{Department,Location,Booking}Repository (+ DI tokens)
-│   └── models/              # IDepartment, ILocation, IBooking, enums, hierarchy rules
+│   ├── services/            # I{Auth,Department,User,Location,Booking,Mail}Service (+ DI tokens)
+│   ├── repositories/        # I{Department,User,Location,Booking}Repository (+ DI tokens)
+│   └── models/              # IDepartment, IUser, ILocation, IBooking, enums, hierarchy rules
 ├── models/                  # TypeORM entities implementing the model interfaces
 │   ├── department.model.ts
+│   ├── user.model.ts        # password column is `select: false`
 │   ├── location.model.ts    # Closure-table tree entity
 │   └── booking.model.ts
 ├── routes/                  # NestJS feature modules (the "router" wiring)
-│   ├── department.routes.ts # Exports DEPARTMENT_REPOSITORY for locations to reuse
+│   ├── auth.routes.ts
+│   ├── department.routes.ts # Exports DEPARTMENT_REPOSITORY for locations/users to reuse
+│   ├── user.routes.ts
 │   ├── location.routes.ts   # Binds controller ↔ service ↔ repository via tokens
-│   └── booking.routes.ts
-├── middlewares/             # Cross-cutting request handling
+│   └── booking.routes.ts    # Also binds MAIL_SERVICE
+├── middlewares/             # Cross-cutting request handling (filters, guards, decorators)
 │   ├── correlation.middleware.ts # Assigns/propagates the request correlation id
-│   ├── auth.middleware.ts   # Auth extension point (pass-through stub)
-│   ├── error.middleware.ts  # Global exception filter (uniform error envelope)
+│   ├── jwt-auth.guard.ts    # Global JWT authentication (@Public bypass)
+│   ├── roles.guard.ts       # Global role authorization (@Roles)
+│   ├── auth.decorators.ts   # @Public / @Roles metadata decorators
+│   ├── current-user.decorator.ts # @CurrentUser param decorator
+│   ├── error.middleware.ts  # Global exception filter (uniform, i18n error envelope)
 │   └── logging.interceptor.ts # Per-request logging
-├── dto/                     # Request/response DTOs + validation
-│   ├── location.dto.ts
-│   └── booking.dto.ts
+├── dto/                     # Request/response DTOs + validation (auth, user, department, location, booking)
+├── i18n/                    # Translation files (en/ + vi/), one JSON per domain; copied to dist on build
 ├── config/                  # env (typed config + Joi), database (DataSource), logger (Winston)
-├── utils/                   # helpers.ts, request-context.ts (ALS), log-execution-time.decorator.ts
+├── utils/                   # helpers.ts, request-context.ts (ALS), request-lang.ts,
+│                            #   i18n-validation.ts, log-execution-time.decorator.ts
 └── database/
     ├── migrations/          # Versioned schema
     └── seeds/               # Sample data
@@ -151,7 +166,7 @@ SQL alone):
 - `ROOM` must be a child of a `FLOOR` **or of another `ROOM`** (rooms nest to
   any depth, e.g. a pod inside a hall); it is the only bookable node and must
   declare a `capacity`.
-- Room-only attributes (`capacity`, `openTime`, `closeTime`, `department`) are
+- Room-only attributes (`capacity`, `openTime`, `closeTime`, `departmentId`) are
   rejected on non-room nodes.
 - **Capacity containment** — the combined `capacity` of a node's direct children
   may not exceed the node's own `capacity`. Enforced on create and on capacity
@@ -259,9 +274,26 @@ room.
 
 ### Configuration & validation
 - `@nestjs/config` loads typed config; a **Joi schema** validates environment
-  variables at boot — the app refuses to start when misconfigured.
-- A global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`)
-  validates and shapes every payload.
+  variables at boot — the app refuses to start when misconfigured (including a
+  valid IANA `APP_TIMEZONE`).
+- A global `I18nValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`)
+  validates and shapes every payload and produces i18n-aware constraint messages.
+
+### Authentication & authorization (RBAC)
+- **Login** — `POST /auth/login` verifies the bcrypt password hash and returns a
+  signed **JWT** carrying `{ sub, email, role }` (`AuthService` + `@nestjs/jwt`).
+- **Global guards** (deny-by-default) run on every route via `APP_GUARD`, in
+  order: `JwtAuthGuard` (verifies the `Authorization: Bearer` token and attaches
+  the principal) then `RolesGuard` (checks `@Roles`). Routes opt out with
+  `@Public()` (login, health). `@CurrentUser()` injects the principal.
+- **Roles** — `ADMIN`, `MANAGER`, `MEMBER`. Access matrix:
+
+  | Area        | ADMIN | MANAGER | MEMBER             |
+  | ----------- | :---: | :-----: | ------------------ |
+  | Users       | ✅    | —       | —                  |
+  | Departments | ✅    | ✅      | —                  |
+  | Locations   | ✅    | ✅      | read-only (GET)    |
+  | Bookings    | ✅    | ✅      | ✅                 |
 
 ### Security & operations
 - **Passwords** are hashed with bcrypt before persistence and stored in a
@@ -273,8 +305,11 @@ room.
 
 ## 6. API surface
 
+All routes require a JWT except `POST /api/v1/auth/login` and `GET /api/health`.
+
 | Method & path                        | Purpose                                  |
 | ------------------------------------ | ---------------------------------------- |
+| `POST   /api/v1/auth/login`          | Authenticate, returns a JWT              |
 | `POST   /api/v1/departments`         | Create a department                      |
 | `GET    /api/v1/departments`         | List departments                         |
 | `GET    /api/v1/departments/:id`     | Get a department                         |
@@ -299,7 +334,8 @@ room.
 
 ## 7. Future extensions
 
-- **AuthN/AuthZ** — JWT guard + role/department-scoped authorization.
+- **Real email transport** — replace `LogMailService` with an SMTP/provider
+  implementation behind the `MAIL_SERVICE` token (invitee notifications).
 - **Recurring bookings** and calendar (iCal) export.
 - **Exclusion constraint** — a Postgres `tstzrange` GiST `EXCLUDE` constraint to
   enforce non-overlap at the database level as defence-in-depth.

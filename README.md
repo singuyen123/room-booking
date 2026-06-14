@@ -79,8 +79,10 @@ npm run migration:run
 
 ### 5. (Optional) Seed sample data
 ```bash
-npm run seed     # 1 building, 2 floors, 4 rooms
+npm run seed     # 2 departments, 1 admin user, 1 building, 2 floors, 4 rooms
 ```
+> The seeded admin (`admin@acme.com` / `Password123`) can be used to log in via
+> `POST /api/v1/auth/login` and obtain a JWT for the protected endpoints.
 
 ### 6. Run
 ```bash
@@ -123,6 +125,11 @@ and `GET /health`. Access by role:
 | Bookings    | ✅      | ✅        | ✅                  |
 
 `MEMBER`s may browse the location tree but cannot create, update or delete nodes.
+
+### Auth
+| Method & path                   | Description                              |
+| ------------------------------- | ---------------------------------------- |
+| `POST /auth/login`              | Authenticate (email + password) → JWT    |
 
 ### Departments
 | Method & path                   | Description                              |

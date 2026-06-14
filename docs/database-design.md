@@ -16,7 +16,8 @@ are `timestamptz` (UTC).
             │  (self FK) │ capacity      int    (room)    │         │ id_descendant
             │           │ openTime      time   (room)    │         │ (self refs)
             │           │ closeTime     time   (room)    │         │
-            │           │ department    varchar(100)     │         │
+            │           │ openDays      enum[] (any lvl) │         │
+            │           │ departmentId  uuid FK (room)   │         │
             │           │ isActive      boolean          │         │
             │           │ parentId      uuid  FK ─────────┘         │
             │           │ createdAt     timestamptz       │        │
@@ -44,6 +45,10 @@ are `timestamptz` (UTC).
             └── locations.parentId references locations.id (ON DELETE CASCADE)
 ```
 
+> The diagram focuses on the tree + bookings. The `departments` and `users`
+> tables (both referenced by `departmentId` FKs, `ON DELETE SET NULL`) are
+> detailed in §2.2 and §2.3.
+
 ## 2. Tables
 
 ### 2.1 `locations`
@@ -58,7 +63,7 @@ nodes (enforced in the service layer).
 | `name`        | varchar(150)          | NO   |                      |                                         |
 | `type`        | enum(`locations_type_enum`) | NO |                | `BUILDING` \| `FLOOR` \| `ROOM`         |
 | `description` | text                  | YES  |                      |                                         |
-| `capacity`    | int                   | YES  |                      | Required for `ROOM`                     |
+| `capacity`    | int                   | YES  |                      | Required for `ROOM`; children's combined capacity may not exceed it (service-enforced) |
 | `openTime`    | time                  | YES  |                      | Room operating hours start              |
 | `closeTime`   | time                  | YES  |                      | Room operating hours end                |
 | `openDays`    | `locations_open_days_enum[]` | YES |               | Weekdays the location is open (multi). Null = every day. Any level. |
@@ -215,10 +220,16 @@ rejected, keeping the tree consistent.
 
 ## 6. Migrations & seeding
 
-- Schema is created by versioned migrations (`npm run migration:run`):
-  `InitialSchema` → `AddLocationOpenDateRange` → `ReplaceOpenRangeWithOpenDays`
-  (the date range was superseded by the `openDays` weekday set).
-- `npm run seed` loads a sample hierarchy: 1 building, 2 floors, 4 rooms, with
-  example open-day restrictions.
+- Schema is created by versioned migrations (`npm run migration:run`), in order:
+  1. `InitialSchema` — locations, bookings, closure table.
+  2. `AddLocationOpenDateRange` → `ReplaceOpenRangeWithOpenDays` — the date range
+     was superseded by the `openDays` weekday set.
+  3. `AddDepartmentsAndLocationOwner` — `departments` table + `locations.departmentId`.
+  4. `AddUsers` — `users` table (roles, hashed password).
+  5. `DropBookingDepartment` — removed the old free-text `bookings.department`
+     (department is now derived from the booking user).
+  6. `AddBookingInvitees` — `bookings.invitees` email array.
+- `npm run seed` loads sample data: 2 departments, 1 admin user, 1 building,
+  2 floors, 4 rooms, with example open-day restrictions and an owned room.
 - For rapid local iteration only, `DB_SYNCHRONIZE=true` lets TypeORM derive the
   schema directly from entities (never use in production).
